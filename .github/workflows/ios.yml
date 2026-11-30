@@ -26,7 +26,9 @@ jobs:
           cp ci/trusted-macros.json "$HOME/Library/org.swift.swiftpm/security/macros.json"
           cp ci/trusted-macros.json "$HOME/.swiftpm/security/macros.json"
       - name: Resolve packages
-        run: xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project loop.xcodeproj -scheme loop
+        run: xcodebuild -resolvePackageDependencies -project loop.xcodeproj -scheme loop
+      - name: Record resolved package revisions
+        run: cat loop.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
       - name: Select an available iPhone simulator
         run: |
           xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
