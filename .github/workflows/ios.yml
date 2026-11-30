@@ -20,8 +20,13 @@ jobs:
         run: |
           xcodebuild -version
           xcodebuild -showsdks
+      - name: Enable the pinned Point-Free macro targets
+        run: |
+          mkdir -p "$HOME/Library/org.swift.swiftpm/security" "$HOME/.swiftpm/security"
+          cp ci/trusted-macros.json "$HOME/Library/org.swift.swiftpm/security/macros.json"
+          cp ci/trusted-macros.json "$HOME/.swiftpm/security/macros.json"
       - name: Resolve packages
-        run: xcodebuild -resolvePackageDependencies -project loop.xcodeproj -scheme loop
+        run: xcodebuild -resolvePackageDependencies -onlyUsePackageVersionsFromResolvedFile -project loop.xcodeproj -scheme loop
       - name: Select an available iPhone simulator
         run: |
           xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
