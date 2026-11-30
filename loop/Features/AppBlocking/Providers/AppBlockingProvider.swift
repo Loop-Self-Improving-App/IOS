@@ -23,7 +23,8 @@ struct AppBlockingProvider {
             var state = Self()
             
             #if DEBUG
-            state.authorizationStatus = .requesting
+            // Restoring a draft does not start a permission request. The task action does.
+            state.authorizationStatus = .unknown
             #else
             switch AuthorizationCenter.shared.authorizationStatus {
             case .notDetermined: state.authorizationStatus = .unknown
