@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -26,9 +26,10 @@ jobs:
         run: |
           xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
           python3 - <<'PYCODE'
-          import json, os
+          import json, os, re
           data=json.load(open(os.environ['RUNNER_TEMP']+'/devices.json'))
-          devices=[d for group in data['devices'].values() for d in group if d.get('isAvailable') and d['name'].startswith('iPhone')]
+          runtimes=sorted(data['devices'].items(), key=lambda item: tuple(map(int, re.findall(r'\d+', item[0].split('.iOS-')[-1]))), reverse=True)
+          devices=[d for runtime, group in runtimes if '.iOS-' in runtime for d in group if d.get('isAvailable') and d['name'].startswith('iPhone')]
           if not devices:
               raise SystemExit('No available iPhone simulator')
           with open(os.environ['GITHUB_ENV'],'a') as f:
