@@ -23,6 +23,8 @@ struct AlarmFeature {
         case authorizationChecked(PermissionStatus)
         case authorizationResponse(PermissionStatus)
         case saveTapped
+        case permissionSkipped
+        case synced(serverID: Int)
         case saveSucceeded(UUID)
         case saveFailed(String)
         case errorDismissed
@@ -30,12 +32,14 @@ struct AlarmFeature {
 
         enum Delegate: Equatable {
             case saved
+            case skipped
         }
     }
 
     nonisolated enum CancelID { case errorDismissal }
 
     @Dependency(AlarmClient.self) var alarmClient
+    @Dependency(APIClient.self) var apiClient
     @Dependency(\.continuousClock) var clock
     @Dependency(\.date.now) var now
     @Dependency(\.calendar) var calendar
@@ -68,6 +72,10 @@ struct AlarmFeature {
                 state.authorizationStatus = status
                 return status == .authorized ? schedule(&state) : showError(Self.deniedMessage, &state)
 
+            case .permissionSkipped:
+                guard !state.isSaving else { return .none }
+                return .merge(.cancel(id: CancelID.errorDismissal), .send(.delegate(.skipped)))
+
             case .saveTapped:
                 guard !state.isSaving else { return .none }
                 switch state.authorizationStatus {
@@ -83,6 +91,10 @@ struct AlarmFeature {
                 case .requesting:
                     return .none
                 }
+
+            case let .synced(serverID):
+                state.alarm.serverID = serverID
+                return .none
 
             case let .saveSucceeded(id):
                 state.isSaving = false
@@ -103,18 +115,34 @@ struct AlarmFeature {
 
     static let deniedMessage = "Alarm access is off. Turn it on in Settings to set an alarm."
 
+    /// Saves on the server first (invalid input never reaches the device), then
+    /// schedules on the device. An alarm that already has a serverID is replaced
+    /// with PUT, and its old AlarmKit alarm is cancelled, so going back to the
+    /// alarm step in onboarding and saving again never creates a second alarm.
     private func schedule(_ state: inout State) -> Effect<Action> {
-        guard let date = state.alarm.nextOccurrence(after: now, calendar: calendar) else {
-            return showError("Could not determine the next alarm time.", &state)
-        }
-        state.alarm.time = date
         state.isSaving = true
         state.errorMessage = nil
         return .merge(
             .cancel(id: CancelID.errorDismissal),
-            .run { [alarm = state.alarm] send in
+            .run { [alarm = state.alarm, calendar] send in
                 do {
-                    await send(.saveSucceeded(try await alarmClient.schedule(alarm.time, alarm.scheduledID)))
+                    let payload = AlarmPayload(alarm, calendar: calendar)
+                    let serverID: Int
+                    if let id = alarm.serverID {
+                        do {
+                            serverID = try await apiClient.updateAlarm(id, payload).id
+                        } catch APIClient.Failure.httpStatus(404) {
+                            // Deleted on the server in the meantime: create it again.
+                            serverID = try await apiClient.createAlarm(payload).id
+                        }
+                    } else {
+                        serverID = try await apiClient.createAlarm(payload).id
+                    }
+                    // Kept right away: if scheduling fails below, a retry replaces
+                    // this alarm instead of creating a second one on the server.
+                    await send(.synced(serverID: serverID))
+
+                    await send(.saveSucceeded(try await alarmClient.schedule(alarm, alarm.scheduledID)))
                 } catch {
                     await send(.saveFailed(error.localizedDescription))
                 }

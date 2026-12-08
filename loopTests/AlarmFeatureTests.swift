@@ -21,57 +21,141 @@ struct AlarmFeatureTests {
         await store.send(.appeared)
     }
 
-    @Test func savingSchedulesTheNextOccurrenceAndReplacesThePreviousAlarm() async {
+    private static func serverAlarm(id: Int) -> ServerAlarm {
+        ServerAlarm(
+            id: id, hour: 7, minute: 30, isRepeating: false, repeatDays: [],
+            label: "", sound: .default, snoozeEnabled: true
+        )
+    }
+
+    @Test func firstSaveCreatesOnTheServerThenSchedulesOnTheDevice() async {
         let previousID = UUID()
         let newID = UUID()
-        let calendar = Calendar(identifier: .gregorian)
         var state = AlarmFeature.State(hasInitializedTime: true, authorizationStatus: .authorized)
-        state.alarm.time = initialTime.addingTimeInterval(-60)
+        state.alarm.time = initialTime
+        state.alarm.repeatDays = [.monday, .friday]
         state.alarm.scheduledID = previousID
-        let scheduled = LockIsolated<(Date, UUID?)?>(nil)
+        let created = LockIsolated<AlarmPayload?>(nil)
+        let scheduled = LockIsolated<(Alarm, UUID?)?>(nil)
         let store = TestStore(initialState: state) {
             AlarmFeature()
         } withDependencies: {
-            $0.date.now = initialTime
-            $0.calendar = calendar
-            $0[AlarmClient.self].schedule = { date, replacing in
-                scheduled.setValue((date, replacing))
+            $0.calendar = Calendar(identifier: .gregorian)
+            $0[APIClient.self].createAlarm = { payload in
+                created.setValue(payload)
+                return Self.serverAlarm(id: 7)
+            }
+            $0[AlarmClient.self].schedule = { alarm, replacing in
+                scheduled.setValue((alarm, replacing))
                 return newID
             }
         }
-        let next = state.alarm.nextOccurrence(after: initialTime, calendar: calendar)!
 
-        await store.send(.saveTapped) {
-            $0.alarm.time = next
-            $0.isSaving = true
-        }
+        await store.send(.saveTapped) { $0.isSaving = true }
+        await store.receive(.synced(serverID: 7)) { $0.alarm.serverID = 7 }
         await store.receive(.saveSucceeded(newID)) {
             $0.isSaving = false
             $0.alarm.scheduledID = newID
         }
         await store.receive(.delegate(.saved))
-        #expect(scheduled.value?.0 == next)
+        #expect(created.value?.repeatDays == [.monday, .friday])
+        #expect(created.value?.isRepeating == true)
+        #expect(scheduled.value?.0.repeatDays == [.monday, .friday])
         #expect(scheduled.value?.1 == previousID)
+    }
+
+    @Test func savingAgainReplacesTheServerAlarmInsteadOfCreatingASecondOne() async {
+        let newID = UUID()
+        var state = AlarmFeature.State(hasInitializedTime: true, authorizationStatus: .authorized)
+        state.alarm.serverID = 7
+        state.alarm.scheduledID = UUID()
+        let updatedID = LockIsolated<Int?>(nil)
+        let store = TestStore(initialState: state) {
+            AlarmFeature()
+        } withDependencies: {
+            $0.calendar = Calendar(identifier: .gregorian)
+            $0[APIClient.self].updateAlarm = { id, _ in
+                updatedID.setValue(id)
+                return Self.serverAlarm(id: id)
+            }
+            $0[APIClient.self].createAlarm = { _ in
+                Issue.record("A saved alarm must be replaced, not created again")
+                return Self.serverAlarm(id: 99)
+            }
+            $0[AlarmClient.self].schedule = { _, _ in newID }
+        }
+
+        await store.send(.saveTapped) { $0.isSaving = true }
+        await store.receive(.synced(serverID: 7))
+        await store.receive(.saveSucceeded(newID)) {
+            $0.isSaving = false
+            $0.alarm.scheduledID = newID
+        }
+        await store.receive(.delegate(.saved))
+        #expect(updatedID.value == 7)
+    }
+
+    @Test func anAlarmDeletedOnTheServerIsCreatedAgain() async {
+        let newID = UUID()
+        var state = AlarmFeature.State(hasInitializedTime: true, authorizationStatus: .authorized)
+        state.alarm.serverID = 7
+        let store = TestStore(initialState: state) {
+            AlarmFeature()
+        } withDependencies: {
+            $0.calendar = Calendar(identifier: .gregorian)
+            $0[APIClient.self].updateAlarm = { _, _ in throw APIClient.Failure.httpStatus(404) }
+            $0[APIClient.self].createAlarm = { _ in Self.serverAlarm(id: 8) }
+            $0[AlarmClient.self].schedule = { _, _ in newID }
+        }
+
+        await store.send(.saveTapped) { $0.isSaving = true }
+        await store.receive(.synced(serverID: 8)) { $0.alarm.serverID = 8 }
+        await store.receive(.saveSucceeded(newID)) {
+            $0.isSaving = false
+            $0.alarm.scheduledID = newID
+        }
+        await store.receive(.delegate(.saved))
+    }
+
+    @Test func aServerErrorDoesNotScheduleOnTheDevice() async {
+        let clock = TestClock()
+        let store = TestStore(initialState: AlarmFeature.State(hasInitializedTime: true, authorizationStatus: .authorized)) {
+            AlarmFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0.calendar = Calendar(identifier: .gregorian)
+            $0[APIClient.self].createAlarm = { _ in throw APIClient.Failure.httpStatus(422) }
+            $0[AlarmClient.self].schedule = { _, _ in
+                Issue.record("Nothing may be scheduled when the server rejects the alarm")
+                return UUID()
+            }
+        }
+
+        await store.send(.saveTapped) { $0.isSaving = true }
+        await store.receive(\.saveFailed) {
+            $0.isSaving = false
+            $0.errorMessage = APIClient.Failure.httpStatus(422).localizedDescription
+        }
+        await clock.advance(by: .seconds(3))
+        await store.receive(.errorDismissed) { $0.errorMessage = nil }
     }
 
     @Test func savingWithoutPermissionAsksFirstThenSchedules() async {
         let id = UUID()
         let clock = TestClock()
-        let calendar = Calendar(identifier: .gregorian)
         var state = AlarmFeature.State(hasInitializedTime: true)
         state.alarm.time = initialTime.addingTimeInterval(60)
         let store = TestStore(initialState: state) {
             AlarmFeature()
         } withDependencies: {
-            $0.date.now = initialTime
-            $0.calendar = calendar
+            $0.calendar = Calendar(identifier: .gregorian)
             $0[AlarmClient.self].requestAuthorization = {
                 try? await clock.sleep(for: .seconds(1))
                 return .authorized
             }
+            $0[APIClient.self].createAlarm = { _ in Self.serverAlarm(id: 3) }
             $0[AlarmClient.self].schedule = { _, _ in id }
         }
-        let next = state.alarm.nextOccurrence(after: initialTime, calendar: calendar)!
 
         await store.send(.saveTapped) { $0.authorizationStatus = .requesting }
         // A scene refresh while the system prompt is up must not clobber the request.
@@ -79,14 +163,25 @@ struct AlarmFeatureTests {
         await clock.advance(by: .seconds(1))
         await store.receive(.authorizationResponse(.authorized)) {
             $0.authorizationStatus = .authorized
-            $0.alarm.time = next
             $0.isSaving = true
         }
+        await store.receive(.synced(serverID: 3)) { $0.alarm.serverID = 3 }
         await store.receive(.saveSucceeded(id)) {
             $0.isSaving = false
             $0.alarm.scheduledID = id
         }
         await store.receive(.delegate(.saved))
+    }
+
+    @Test func skippingWhileAccessIsOffMovesOnWithoutSaving() async {
+        let store = TestStore(initialState: AlarmFeature.State(authorizationStatus: .denied)) {
+            AlarmFeature()
+        }
+
+        await store.send(.permissionSkipped)
+        await store.receive(.delegate(.skipped))
+        #expect(store.state.alarm.serverID == nil)
+        #expect(store.state.alarm.scheduledID == nil)
     }
 
     @Test(arguments: [false, true])

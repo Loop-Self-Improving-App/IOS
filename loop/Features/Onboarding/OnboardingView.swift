@@ -8,9 +8,14 @@ struct OnboardingView: View {
     /// The task list scrolls under the floating arrow, which tucks away until scrolling stops.
     @State private var isScrolling = false
 
-    /// The app step shows its own permission screen, without navigation bars, until access is granted.
+    /// The alarm and app steps show their own permission screen, without navigation bars,
+    /// while access is off (alarm) or not yet granted (apps).
     private var showsBars: Bool {
-        store.step != .apps || store.appBlocking.authorizationStatus == .authorized
+        switch store.step {
+        case .alarm: store.alarm.authorizationStatus != .denied
+        case .apps: store.appBlocking.authorizationStatus == .authorized
+        default: true
+        }
     }
 
     /// The app picker fills the screen down to its own search field, so its arrow sits in the top bar.
@@ -86,7 +91,7 @@ struct OnboardingView: View {
     private var heading: (title: String, subtitle: String)? {
         switch store.step {
         case .questions: (store.question.heading, store.question.subHeading)
-        case .alarm: ("Set your alarm", "")
+        case .alarm: showsBars ? ("Set your alarm", "") : nil // The permission screen has its own.
         case .apps: showsBars ? ("Choose distracting apps", "") : nil // The permission screen has its own.
         case .tasks: ("Wake-up Tasks", "You'll get one each morning.")
         case .summary: ("You're set", "")

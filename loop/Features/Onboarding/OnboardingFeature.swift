@@ -173,7 +173,7 @@ struct OnboardingFeature {
             if state.selectedTaskIDs.remove(id) == nil { state.selectedTaskIDs.insert(id) }
             return .none
 
-        case .alarm(.delegate(.saved)):
+        case .alarm(.delegate(.saved)), .alarm(.delegate(.skipped)):
             guard !state.isCompleted else { return .none }
             state.isNavigatingBack = false
             state.step = .apps

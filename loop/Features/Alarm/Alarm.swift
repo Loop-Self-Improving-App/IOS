@@ -1,6 +1,9 @@
 import Foundation
 
 nonisolated struct Alarm: Equatable, Codable, Sendable {
+    /// ID on the server. nil until the first successful sync; set → saves replace (PUT).
+    var serverID: Int?
+    /// AlarmKit ID on this device. nil until scheduled.
     var scheduledID: UUID?
     var time = Date.now
     var repeatDays: Set<AlarmWeekday> = []

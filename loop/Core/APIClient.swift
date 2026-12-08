@@ -6,6 +6,9 @@ import Foundation
 struct APIClient: Sendable {
     var fetchUser: @Sendable () async throws -> UserResponse
     var updateOnboarding: @Sendable (_ operation: OnboardingFeature.SyncOperation, _ body: OnboardingRequest) async throws -> Void
+    var createAlarm: @Sendable (AlarmPayload) async throws -> ServerAlarm
+    var updateAlarm: @Sendable (_ id: Int, AlarmPayload) async throws -> ServerAlarm
+    var deleteAlarm: @Sendable (_ id: Int) async throws -> Void
 
     nonisolated enum Failure: Error, Equatable, Sendable {
         case unauthorized
@@ -49,6 +52,17 @@ struct APIClient: Sendable {
             },
             updateOnboarding: { operation, body in
                 _ = try await send("PATCH", "onboarding/\(operation.rawValue)", body: try JSONEncoder().encode(body), expecting: 204)
+            },
+            createAlarm: { payload in
+                let data = try await send("POST", "alarms", body: try JSONEncoder().encode(payload), expecting: 201)
+                return try decoder.decode(APIResponse<ServerAlarm>.self, from: data).data
+            },
+            updateAlarm: { id, payload in
+                let data = try await send("PUT", "alarms/\(id)", body: try JSONEncoder().encode(payload), expecting: 200)
+                return try decoder.decode(APIResponse<ServerAlarm>.self, from: data).data
+            },
+            deleteAlarm: { id in
+                _ = try await send("DELETE", "alarms/\(id)", expecting: 204)
             }
         )
     }
