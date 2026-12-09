@@ -1,0 +1,56 @@
+name: iOS CI
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Show selected Xcode and SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+      - name: Enable the pinned Point-Free macro targets
+        run: |
+          mkdir -p "$HOME/Library/org.swift.swiftpm/security" "$HOME/.swiftpm/security"
+          cp ci/trusted-macros.json "$HOME/Library/org.swift.swiftpm/security/macros.json"
+          cp ci/trusted-macros.json "$HOME/.swiftpm/security/macros.json"
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -project loop.xcodeproj -scheme loop
+      - name: Record resolved package revisions
+        run: cat loop.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+      - name: Select an available iPhone simulator
+        run: |
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/devices.json"
+          python3 - <<'PYCODE'
+          import json, os, re
+          data=json.load(open(os.environ['RUNNER_TEMP']+'/devices.json'))
+          runtimes=sorted(data['devices'].items(), key=lambda item: tuple(map(int, re.findall(r'\d+', item[0].split('.iOS-')[-1]))), reverse=True)
+          devices=[d for runtime, group in runtimes if '.iOS-' in runtime for d in group if d.get('isAvailable') and d['name'].startswith('iPhone')]
+          if not devices:
+              raise SystemExit('No available iPhone simulator')
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write('SIMULATOR_ID='+devices[0]['udid']+'\n')
+          PYCODE
+      - name: Build and test
+        run: >-
+          xcodebuild test -project loop.xcodeproj -scheme loop
+          -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
+          -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: TestResults.xcresult
+          if-no-files-found: ignore
