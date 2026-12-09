@@ -6,6 +6,8 @@ struct TasksView: View {
     let store: StoreOf<OnboardingFeature>
     /// Set while the list scrolls, so the host can tuck the arrow away.
     @Binding var isScrolling: Bool
+    /// True once the rows have moved up under the heading; only then do they fade out at the top.
+    @State private var isScrolledDown = false
 
     var body: some View {
         ScrollView {
@@ -37,14 +39,23 @@ struct TasksView: View {
         .contentMargins(.top, Spacing.xs, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
+        // The glass rows grow when pressed; don't cut them off at the scroll view's sides.
+        .scrollClipDisabled()
         .onScrollPhaseChange { _, phase in isScrolling = phase.isScrolling }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > 0
+        } action: { _, scrolledDown in
+            isScrolledDown = scrolledDown
+        }
         .mask {
-            // Fade rows out under the heading instead of cutting them off.
+            // Fade rows out under the heading once they scroll up, instead of cutting them off.
             VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [isScrolledDown ? .clear : .black, .black], startPoint: .top, endPoint: .bottom)
                     .frame(height: Spacing.lg)
                 Color.black
             }
+            // Wider than the list so the mask only fades the top, never the pressed rows' sides.
+            .padding(.horizontal, -Spacing.lg)
             .ignoresSafeArea(edges: .bottom)
         }
         .sensoryFeedback(.selection, trigger: store.selectedTaskIDs)
