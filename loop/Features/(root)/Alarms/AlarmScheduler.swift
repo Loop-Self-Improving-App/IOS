@@ -3,13 +3,18 @@ import AlarmKit
 import ComposableArchitecture
 import SwiftUI
 
-struct AlarmClient: Sendable, DependencyKey {
+struct AlarmScheduler: Sendable, DependencyKey {
     var authorizationStatus: @Sendable () async -> PermissionStatus
-    /// Shows the system prompt if needed; any failure counts as denied.
     var requestAuthorization: @Sendable () async -> PermissionStatus
-    /// Schedules `alarm` on this device, cancelling `replacing` if it is still scheduled.
-    /// Rings at the next hour:minute and repeats weekly on `repeatDays` when there are any.
     var schedule: @Sendable (_ alarm: Alarm, _ replacing: UUID?) async throws -> UUID
+    var cancel: @Sendable (_ id: UUID) async throws -> Void
+
+    /// The AlarmKit ID for a server alarm, always the same, so the list can cancel or
+    /// replace it without storing IDs on the device.
+    nonisolated static func id(forServerID id: Int) -> UUID {
+        let hex = String(id, radix: 16)
+        return UUID(uuidString: "00000000-0000-4000-8000-" + String(repeating: "0", count: max(0, 12 - hex.count)) + hex)!
+    }
 
     static let liveValue = Self(
         authorizationStatus: { PermissionStatus(AlarmManager.shared.authorizationState) },
@@ -21,13 +26,28 @@ struct AlarmClient: Sendable, DependencyKey {
             if let previousID, try manager.alarms.contains(where: { $0.id == previousID }) {
                 try manager.cancel(id: previousID)
             }
-            let id = UUID()
+            let id = alarm.serverID.map(AlarmScheduler.id(forServerID:)) ?? UUID()
             _ = try await manager.schedule(id: id, configuration: configuration(for: alarm))
             return id
+        },
+        cancel: { id in
+            let manager = AlarmManager.shared
+            if try manager.alarms.contains(where: { $0.id == id }) {
+                try manager.cancel(id: id)
+            }
         }
+    )
+
+    static let testValue = Self(
+        authorizationStatus: unimplemented("AlarmScheduler.authorizationStatus", placeholder: .unknown),
+        requestAuthorization: unimplemented("AlarmScheduler.requestAuthorization", placeholder: .denied),
+        schedule: unimplemented("AlarmScheduler.schedule"),
+        cancel: unimplemented("AlarmScheduler.cancel")
     )
 }
 
+// Everything below the struct stays exactly as it is now:
+// LoopAlarmMetadata, configuration(for:), localeWeekday(_:) and the PermissionStatus extension.
 nonisolated struct LoopAlarmMetadata: AlarmMetadata {}
 
 private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmConfiguration<LoopAlarmMetadata> {
@@ -44,8 +64,6 @@ private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmCo
     )
 
     let title = LocalizedStringResource(stringLiteral: alarm.label.isEmpty ? "Alarm" : alarm.label)
-
-    // Snooze = a secondary button that starts a 9-minute countdown, then rings again.
     let alert: AlarmPresentation.Alert
     let countdown: AlarmKit.Alarm.CountdownDuration?
     if alarm.snoozeEnabled {
@@ -59,8 +77,8 @@ private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmCo
         alert = AlarmPresentation.Alert(title: title)
         countdown = nil
     }
+    
 
-    // Non-default sounds need radar.caf / birds.caf in the app bundle.
     let sound: AlertConfiguration.AlertSound = alarm.sound == .default
         ? .default
         : .named("\(alarm.sound.rawValue).caf")

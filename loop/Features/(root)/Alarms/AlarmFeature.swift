@@ -25,7 +25,7 @@ struct AlarmFeature {
         case saveTapped
         case permissionSkipped
         case synced(serverID: Int)
-        case saveSucceeded(UUID)
+        case saveSucceeded(UUID?)
         case saveFailed(String)
         case errorDismissed
         case delegate(Delegate)
@@ -38,8 +38,8 @@ struct AlarmFeature {
 
     nonisolated enum CancelID { case errorDismissal }
 
-    @Dependency(AlarmClient.self) var alarmClient
-    @Dependency(APIClient.self) var apiClient
+    @Dependency(AlarmScheduler.self) var alarmScheduler
+    @Dependency(AlarmAPI.self) var alarmAPI
     @Dependency(\.continuousClock) var clock
     @Dependency(\.date.now) var now
     @Dependency(\.calendar) var calendar
@@ -59,7 +59,7 @@ struct AlarmFeature {
 
             case .authorizationRefreshed:
                 return .run { send in
-                    await send(.authorizationChecked(alarmClient.authorizationStatus()))
+                    await send(.authorizationChecked(alarmScheduler.authorizationStatus()))
                 }
 
             case let .authorizationChecked(status):
@@ -84,7 +84,7 @@ struct AlarmFeature {
                 case .unknown:
                     state.authorizationStatus = .requesting
                     return .run { send in
-                        await send(.authorizationResponse(alarmClient.requestAuthorization()))
+                        await send(.authorizationResponse(alarmScheduler.requestAuthorization()))
                     }
                 case .denied:
                     return showError(Self.deniedMessage, &state)
@@ -130,19 +130,27 @@ struct AlarmFeature {
                     let serverID: Int
                     if let id = alarm.serverID {
                         do {
-                            serverID = try await apiClient.updateAlarm(id, payload).id
+                            serverID = try await alarmAPI.update(id, payload).id
                         } catch APIClient.Failure.httpStatus(404) {
                             // Deleted on the server in the meantime: create it again.
-                            serverID = try await apiClient.createAlarm(payload).id
+                            serverID = try await alarmAPI.create(payload).id
                         }
                     } else {
-                        serverID = try await apiClient.createAlarm(payload).id
+                        serverID = try await alarmAPI.create(payload).id
                     }
                     // Kept right away: if scheduling fails below, a retry replaces
                     // this alarm instead of creating a second one on the server.
                     await send(.synced(serverID: serverID))
 
-                    await send(.saveSucceeded(try await alarmClient.schedule(alarm, alarm.scheduledID)))
+                    var synced = alarm
+                    synced.serverID = serverID
+                    if synced.isEnabled {
+                        await send(.saveSucceeded(try await alarmScheduler.schedule(synced, alarm.scheduledID)))
+                    } else {
+                        // A switched-off alarm is kept on the server but must not ring.
+                        if let scheduledID = alarm.scheduledID { try await alarmScheduler.cancel(scheduledID) }
+                        await send(.saveSucceeded(nil))
+                    }
                 } catch {
                     await send(.saveFailed(error.localizedDescription))
                 }

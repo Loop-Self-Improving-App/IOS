@@ -1,0 +1,110 @@
+//
+//  AlarmsView.swift
+//  loop
+//
+//  Created by Aleksander Ivanov on 09/12/2026.
+//
+
+import ComposableArchitecture
+import SwiftUI
+
+struct AlarmsView: View {
+    let store: StoreOf<AlarmsFeature>
+
+    var body: some View {
+        content
+            .navigationTitle("Alarms")
+            .task { store.send(.task) }
+            .refreshable { await store.send(.refreshPulled).finish() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !store.hasLoaded, let message = store.errorMessage {
+            ContentUnavailableView {
+                Label("Couldn't load alarms", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Try Again") { store.send(.retryTapped) }
+                    .buttonStyle(.app)
+            }
+        } else if !store.hasLoaded {
+            ProgressView("Loading alarms…")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if store.alarms.isEmpty {
+            ContentUnavailableView(
+                "No alarms yet",
+                systemImage: "alarm",
+                description: Text("Alarms you set will show up here.")
+            )
+        } else {
+            List {
+                if let message = store.errorMessage {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.danger)
+                }
+                ForEach(store.alarms) { alarm in
+                    AlarmRow(
+                        alarm: alarm,
+                        onTap: { store.send(.alarmTapped(alarm)) },
+                        isOn: Binding(
+                            get: { alarm.isEnabled },
+                            set: { store.send(.enabledToggled(id: alarm.id, isOn: $0)) }
+                        )
+                    )
+                }
+            }
+            .listStyle(.plain)
+        }
+    }
+}
+
+private struct AlarmRow: View {
+    let alarm: ServerAlarm
+    let onTap: () -> Void
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack {
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(alarm.time, format: .dateTime.hour().minute())
+                        .font(.system(size: 50, weight: .light))
+                    Text(subtitle)
+                        .font(.headline)
+                        .fontWeight(.regular)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(alarm.isEnabled ? .primary : .secondary)
+
+            Toggle("Enabled", isOn: $isOn)
+                .labelsHidden()
+        }
+        .padding(.vertical, Spacing.xs)
+    }
+
+    private var subtitle: String {
+        let label = alarm.label.isEmpty ? "Alarm" : alarm.label
+        return alarm.repeatDays.isEmpty ? label : "\(label), \(alarm.repeatSummary.lowercased())"
+    }
+}
+
+#Preview {
+    NavigationStack {
+        AlarmsView(store: Store(initialState: AlarmsFeature.State()) {
+            AlarmsFeature()
+        } withDependencies: {
+            $0[AlarmAPI.self].list = {
+                [
+                    ServerAlarm(id: 1, hour: 6, minute: 30, isRepeating: true, repeatDays: [.monday, .tuesday, .wednesday, .thursday, .friday], label: "Work", sound: .default, snoozeEnabled: true),
+                    ServerAlarm(id: 2, hour: 9, minute: 0, isRepeating: true, repeatDays: [.saturday, .sunday], label: "", sound: .birds, snoozeEnabled: false),
+                ]
+            }
+        })
+    }
+}
