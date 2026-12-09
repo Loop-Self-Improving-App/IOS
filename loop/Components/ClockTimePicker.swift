@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// A controlled, 24-hour time picker. Each half is an independently rotating dial.
 struct ClockTimePicker: View {
@@ -155,6 +156,8 @@ private struct ClockWheel: View {
                     }
                     .scrollTargetLayout()
                     .padding(.vertical, (height - rowHeight) / 2)
+                    // Tapping the top of the screen or sheet would otherwise scroll the wheel to 00.
+                    .background(ScrollsToTopDisabled())
                 }
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.viewAligned(limitBehavior: .never, anchor: .center))
@@ -221,6 +224,20 @@ private struct ClockWheel: View {
         // Recenter only after deceleration, without changing the displayed value.
         withTransaction(Transaction(animation: nil)) {
             selectedID = count * Self.middleCycle + wrapped(value)
+        }
+    }
+}
+
+/// Turns off iOS's tap-the-top-to-scroll-up for the scroll view this sits in.
+/// SwiftUI has no modifier for it, so it sets `scrollsToTop` on the UIKit scroll view.
+private struct ScrollsToTopDisabled: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView { UIView() }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        DispatchQueue.main.async {
+            var parent = view.superview
+            while let current = parent, !(current is UIScrollView) { parent = current.superview }
+            (parent as? UIScrollView)?.scrollsToTop = false
         }
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct LoopApp: App {
     @Dependency(\.context) private var context
-
+    
     var body: some Scene {
         WindowGroup {
             if context == .test {
@@ -34,8 +34,12 @@ struct AppView: View {
                 loadingUser
             case .onboarding:
                 OnboardingView(store: store.scope(state: \.onboarding, action: \.onboarding))
-            case .home:
-                HomeView(store: store.scope(state: \.auth, action: \.auth), user: store.user)
+            case .root:
+                RootView(
+                    store: store.scope(state: \.root, action: \.root),
+                    auth: store.scope(state: \.auth, action: \.auth),
+                    user: store.user
+                )
             }
         }
         .onChange(of: scenePhase) { _, phase in

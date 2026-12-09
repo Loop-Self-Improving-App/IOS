@@ -9,18 +9,18 @@ struct OnboardingFeature {
     static let draftKey = "onboarding.draft"
     static let completedKey = "onboarding.completed"
     static let pendingSyncKey = "onboarding.pending-sync"
-
+    
     nonisolated enum SyncOperation: String, Sendable {
         case update
         case complete
     }
-
+    
     nonisolated enum CancelID: CaseIterable {
         case connectivity
         case sync
         case retry
     }
-
+    
     @ObservableState
     struct State: Equatable {
         var userID: Int?
@@ -35,9 +35,9 @@ struct OnboardingFeature {
         var persistenceErrorMessage: String?
         var isConnected = true
         var pendingSync: SyncOperation?
-
+        
         var question: Question { Question.all[questionIndex] }
-
+        
         /// The position in the flow: one page per question, then alarm, apps, tasks and summary.
         var currentStep: Int {
             switch step {
@@ -48,9 +48,9 @@ struct OnboardingFeature {
             case .summary: Question.all.count + 3
             }
         }
-
+        
         static var stepCount: Int { Question.all.count + 3 }
-
+        
         var draft: OnboardingDraft {
             OnboardingDraft(
                 step: step,
@@ -61,11 +61,11 @@ struct OnboardingFeature {
                 taskIDs: selectedTaskIDs
             )
         }
-
+        
         func storageKey(_ key: String) -> String {
             userID.map { "user.\($0).\(key)" } ?? key
         }
-
+        
         /// Restores a user's saved draft. A flow completed on this device stays completed
         /// while its completion is still waiting to reach the server.
         static func restored(from defaults: UserDefaults, userID: Int? = nil, isCompleted: Bool? = nil) -> Self {
@@ -73,11 +73,11 @@ struct OnboardingFeature {
             state.pendingSync = defaults.string(forKey: state.storageKey(pendingSyncKey)).flatMap(SyncOperation.init)
             let completedLocally = defaults.bool(forKey: state.storageKey(completedKey))
             state.isCompleted = (isCompleted ?? completedLocally) || (completedLocally && state.pendingSync == .complete)
-
+            
             guard !state.isCompleted || state.pendingSync != nil,
                   let data = defaults.data(forKey: state.storageKey(draftKey))
-            else { return state }
-
+                    else { return state }
+            
             do {
                 let draft = try JSONDecoder().decode(OnboardingDraft.self, from: data)
                 state.step = draft.step
@@ -92,7 +92,7 @@ struct OnboardingFeature {
             return state
         }
     }
-
+    
     enum Action: Equatable {
         case task
         case connectivityChanged(Bool)
@@ -111,17 +111,17 @@ struct OnboardingFeature {
         case syncFailed
         case authenticationRequired
         case delegate(Delegate)
-
+        
         enum Delegate: Equatable {
             case completed
         }
     }
-
-    @Dependency(APIClient.self) var apiClient
+    
+    @Dependency(OnboardingAPI.self) var onboardingAPI
     @Dependency(NetworkMonitor.self) var networkMonitor
     @Dependency(\.continuousClock) var clock
     @Dependency(\.defaultAppStorage) var defaults
-
+    
     var body: some Reducer<State, Action> {
         CombineReducers {
             Scope(state: \.alarm, action: \.alarm) { AlarmFeature() }
@@ -138,10 +138,10 @@ struct OnboardingFeature {
             return queueSync(.update, &state)
         }
     }
-
+    
     private func core(_ state: inout State, _ action: Action) -> Effect<Action> {
         let canNavigate = !state.isCompleted && !state.alarm.isSaving
-
+        
         switch action {
         case .task:
             return .merge(
@@ -151,40 +151,40 @@ struct OnboardingFeature {
                         await send(.connectivityChanged(isConnected))
                     }
                 }
-                .cancellable(id: CancelID.connectivity, cancelInFlight: true)
+                    .cancellable(id: CancelID.connectivity, cancelInFlight: true)
             )
-
+            
         case let .connectivityChanged(isConnected):
             state.isConnected = isConnected
             return sync(&state)
-
+            
         case .syncPending:
             return sync(&state)
-
+            
         case let .singleAnswerSelected(option):
             state.answers[state.question.id] = .single(option)
             return .none
-
+            
         case let .timeAnswerSelected(date):
             state.answers[state.question.id] = .time(date)
             return .none
-
+            
         case let .taskToggled(id):
             if state.selectedTaskIDs.remove(id) == nil { state.selectedTaskIDs.insert(id) }
             return .none
-
+            
         case .alarm(.delegate(.saved)), .alarm(.delegate(.skipped)):
             guard !state.isCompleted else { return .none }
             state.isNavigatingBack = false
             state.step = .apps
             return .none
-
+            
         case .appBlocking(.delegate(.skipped)):
             guard !state.isCompleted else { return .none }
             state.isNavigatingBack = false
             state.step = .tasks
             return .none
-
+            
         case .nextTapped:
             guard canNavigate else { return .none }
             state.isNavigatingBack = false
@@ -211,7 +211,7 @@ struct OnboardingFeature {
                 break
             }
             return .none
-
+            
         case .backTapped:
             guard canNavigate, state.currentStep > 0 else { return .none }
             state.isNavigatingBack = true
@@ -223,19 +223,19 @@ struct OnboardingFeature {
             case .summary: state.step = .tasks
             }
             return .none
-
+            
         case let .editTapped(target):
             guard canNavigate, target != state.step else { return .none }
             state.isNavigatingBack = true
             state.step = target
             return .none
-
+            
         case .finishTapped:
             guard canNavigate, state.step == .summary, saveDraft(&state) else { return .none }
             state.isCompleted = true
             defaults.set(true, forKey: state.storageKey(Self.completedKey))
             return .merge(queueSync(.complete, &state), .send(.delegate(.completed)))
-
+            
         case let .syncSucceeded(operation):
             guard operation == state.pendingSync else { return .none }
             state.pendingSync = nil
@@ -244,7 +244,7 @@ struct OnboardingFeature {
                 defaults.removeObject(forKey: state.storageKey(Self.draftKey))
             }
             return .none
-
+            
         case .syncFailed:
             guard state.isConnected else { return .none }
             return .run { send in
@@ -252,16 +252,16 @@ struct OnboardingFeature {
                 await send(.syncPending)
             }
             .cancellable(id: CancelID.retry, cancelInFlight: true)
-
+            
         case .authenticationRequired:
             // An invalid token is not a connectivity failure: keep the draft, but don't retry or log out.
             return .none
-
+            
         case .alarm, .appBlocking, .delegate:
             return .none
         }
     }
-
+    
     private func saveDraft(_ state: inout State) -> Bool {
         do {
             defaults.set(try JSONEncoder().encode(state.draft), forKey: state.storageKey(Self.draftKey))
@@ -272,7 +272,7 @@ struct OnboardingFeature {
             return false
         }
     }
-
+    
     private func queueSync(_ operation: SyncOperation, _ state: inout State) -> Effect<Action> {
         if state.pendingSync != .complete {
             state.pendingSync = operation
@@ -280,7 +280,7 @@ struct OnboardingFeature {
         defaults.set(state.pendingSync?.rawValue, forKey: state.storageKey(Self.pendingSyncKey))
         return sync(&state)
     }
-
+    
     /// Uploads the latest draft. A newer upload cancels the one in flight, so the response
     /// that arrives always describes the current draft.
     private func sync(_ state: inout State) -> Effect<Action> {
@@ -292,7 +292,7 @@ struct OnboardingFeature {
             .cancel(id: CancelID.retry),
             .run { send in
                 do {
-                    try await apiClient.updateOnboarding(operation, body)
+                    try await onboardingAPI.save(operation, body)    // was apiClient.updateOnboarding(operation, body)
                     await send(.syncSucceeded(operation))
                 } catch APIClient.Failure.unauthorized {
                     await send(.authenticationRequired)
@@ -300,7 +300,7 @@ struct OnboardingFeature {
                     await send(.syncFailed)
                 }
             }
-            .cancellable(id: CancelID.sync, cancelInFlight: true)
+                .cancellable(id: CancelID.sync, cancelInFlight: true)
         )
     }
 }

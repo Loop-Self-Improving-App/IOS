@@ -10,6 +10,7 @@ nonisolated struct Alarm: Equatable, Codable, Sendable {
     var label = ""
     var sound = AlarmSound.default
     var snoozeEnabled = true
+    var isEnabled = true
 
     var isRepeating: Bool { !repeatDays.isEmpty }
 
@@ -17,6 +18,22 @@ nonisolated struct Alarm: Equatable, Codable, Sendable {
         var components = calendar.dateComponents([.hour, .minute], from: time)
         components.second = 0
         return calendar.nextDate(after: now, matching: components, matchingPolicy: .nextTime)
+    }
+}
+
+nonisolated extension Alarm {
+    /// An alarm from the server, ready to edit. Its AlarmKit ID comes from the server ID.
+    init(_ server: ServerAlarm, calendar: Calendar) {
+        self.init(
+            serverID: server.id,
+            scheduledID: AlarmScheduler.id(forServerID: server.id),
+            time: calendar.date(bySettingHour: server.hour, minute: server.minute, second: 0, of: .now) ?? .now,
+            repeatDays: Set(server.repeatDays),
+            label: server.label,
+            sound: server.sound,
+            snoozeEnabled: server.snoozeEnabled,
+            isEnabled: server.isEnabled
+        )
     }
 }
 
