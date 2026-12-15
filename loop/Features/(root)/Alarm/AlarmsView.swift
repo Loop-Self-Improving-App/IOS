@@ -54,6 +54,15 @@ struct AlarmsView: View {
                             set: { store.send(.enabledToggled(id: alarm.id, isOn: $0)) }
                         )
                     )
+                    .listRowInsets(.vertical, Spacing.md)
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            store.send(.deleteSwiped(id: alarm.id))
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        .tint(.red)
+                    }
                 }
             }
             .listStyle(.plain)
@@ -85,7 +94,6 @@ private struct AlarmRow: View {
             Toggle("Enabled", isOn: $isOn)
                 .labelsHidden()
         }
-        .padding(.vertical, Spacing.xs)
     }
 
     private var subtitle: String {

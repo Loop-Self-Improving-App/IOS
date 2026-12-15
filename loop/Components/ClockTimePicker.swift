@@ -139,7 +139,7 @@ private struct ClockWheel: View {
                                     let angle = progress * angleStep
                                     let distance = abs(progress)
                                     let scale: CGFloat = max(0.48, 1 - distance * 0.22)
-                                    let opacity = Double(max(0, 1 - distance * 0.35))
+                                    let opacity = Double(max(0, 1 - distance * 0.28))
                                     let rotation = Angle.radians(Double(-direction * angle) * tilt)
                                     let offset = CGSize(
                                         width: centerX + direction * numberRadius * cos(angle) - rowFrame.midX,
