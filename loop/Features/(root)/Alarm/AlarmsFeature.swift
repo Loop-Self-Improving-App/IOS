@@ -28,6 +28,8 @@ struct AlarmsFeature {
         case alarmTapped(ServerAlarm)
         case enabledToggled(id: Int, isOn: Bool)
         case toggleFailed(id: Int, wasOn: Bool)
+        case deleteSwiped(id: Int)
+        case deleteFailed(ServerAlarm, index: Int)
         case delegate(Delegate)
 
         enum Delegate: Equatable {
@@ -95,6 +97,27 @@ struct AlarmsFeature {
                     state.alarms[index].isEnabled = wasOn
                 }
                 state.errorMessage = "Could not update the alarm. Please try again."
+                return .none
+
+            case let .deleteSwiped(id):
+                guard let index = state.alarms.firstIndex(where: { $0.id == id }) else { return .none }
+                let removed = state.alarms.remove(at: index)
+                state.errorMessage = nil
+                let scheduledID = Alarm(removed, calendar: calendar).scheduledID
+                return .run { send in
+                    do {
+                        try await alarmAPI.delete(id)
+                        if let scheduledID { try? await alarmScheduler.cancel(scheduledID) }
+                    } catch APIClient.Failure.unauthorized {
+                        await send(.delegate(.unauthorized))
+                    } catch {
+                        await send(.deleteFailed(removed, index: index))
+                    }
+                }
+
+            case let .deleteFailed(alarm, index):
+                state.alarms.insert(alarm, at: min(index, state.alarms.count))
+                state.errorMessage = "Could not delete the alarm. Please try again."
                 return .none
 
             case .delegate:
