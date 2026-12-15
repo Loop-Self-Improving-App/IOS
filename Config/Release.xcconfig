@@ -1,2 +1,3 @@
 APP_ENV = production
 API_BASE_URL = https:/$()/api.loop.app/api/v1
+ASSET_BASE_URL = https:/$()/d1371r4rqc76a6.cloudfront.net

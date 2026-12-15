@@ -9,7 +9,7 @@ struct HomeView: View {
         Form {
             Section("User") {
                 if let user {
-                    AsyncImage(url: URL(string: user.avatarURL)) { phase in
+                    AsyncImage(url: URL(string: user.avatarUrl)) { phase in
                         if let image = phase.image {
                             image.resizable().scaledToFill()
                         } else {
