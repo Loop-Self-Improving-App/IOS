@@ -13,7 +13,6 @@ struct PermissionScreen<Illustration: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,7 +27,7 @@ struct PermissionScreen<Illustration: View>: View {
                     .font(.title.bold())
                 Text(description)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.textSecondary)
                 Button(primaryTitle, action: primaryAction)
                     .buttonStyle(.app)
                     .disabled(!isPrimaryEnabled)
@@ -41,7 +40,7 @@ struct PermissionScreen<Illustration: View>: View {
             .frame(maxWidth: .infinity)
             .background {
                 Rectangle()
-                    .fill(colorScheme == .dark ? Color.black : .white)
+                    .fill(Color.backgroundPrimary)
                     .blur(radius: 25)
                     .padding(-80)
                     .ignoresSafeArea()
@@ -77,7 +76,7 @@ private struct PhoneMockup<Content: View>: View {
                         }
 
                     ZStack {
-                        RoundedRectangle(cornerRadius: 62).stroke(.orange, lineWidth: 12)
+                        RoundedRectangle(cornerRadius: 62).stroke(.brand, lineWidth: 12)
                         RoundedRectangle(cornerRadius: 62).stroke(.black, lineWidth: 4)
                         RoundedRectangle(cornerRadius: 58).stroke(.black, lineWidth: 6).padding(4)
                     }

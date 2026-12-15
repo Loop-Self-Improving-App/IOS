@@ -15,7 +15,7 @@ nonisolated final class OnboardingURLProtocol: URLProtocol, @unchecked Sendable 
         handlers.withValue { handlers in
             handlers[host] = { request in
                 onRequest(request)
-                return statusForRequest?(request) ?? status
+                return statusForRequest?(request) ?? (status == 204 && request.url?.path.hasPrefix("/api/v1/onboarding/") == false ? 200 : status)
             }
         }
         let configuration = URLSessionConfiguration.ephemeral
@@ -57,6 +57,18 @@ nonisolated final class OnboardingURLProtocol: URLProtocol, @unchecked Sendable 
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if url.path.hasSuffix("users/me") {
+            let settings = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Int] }
+            let minutes = settings?["morningWindowMin"] ?? 30
+            let body = Data("""
+            {"data":{"id":42,"email":"test@example.com","name":"Test","avatarUrl":"","morningWindowMin":\(minutes),"createdAt":"2026-12-18T08:00:00Z","updatedAt":"2026-12-18T08:00:00Z"}}
+            """.utf8)
+            client?.urlProtocol(self, didLoad: body)
+        }
+        if url.path == "/api/v1/tasks" || url.path == "/api/v1/users/me/task-pool" {
+            let body = Data(#"{"data":[{"id":1,"slug":"get-up","name":"Get Up","summary":"Walk 20 steps","description":"Walk 20 steps with your phone. Reach the step goal to unlock your apps.","assetKey":"TaskGetUp.png","verificationType":"step_count","defaultTarget":20,"targetUnit":"steps","isActive":true,"sortOrder":1,"createdAt":"2026-12-18T08:00:00Z"}]}"#.utf8)
+            client?.urlProtocol(self, didLoad: body)
+        }
         client?.urlProtocolDidFinishLoading(self)
     }
 

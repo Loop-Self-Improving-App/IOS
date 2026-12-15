@@ -35,7 +35,7 @@ struct AlarmFeatureTests {
         state.alarm.time = initialTime
         state.alarm.repeatDays = [.monday, .friday]
         state.alarm.scheduledID = previousID
-        let created = LockIsolated<AlarmPayload?>(nil)
+        let created = LockIsolated<AlarmRequest?>(nil)
         let scheduled = LockIsolated<(Alarm, UUID?)?>(nil)
         let store = TestStore(initialState: state) {
             AlarmFeature()
@@ -179,7 +179,7 @@ struct AlarmFeatureTests {
         state.alarm.serverID = 7
         state.alarm.scheduledID = scheduledID
         state.alarm.isEnabled = false
-        let sent = LockIsolated<AlarmPayload?>(nil)
+        let sent = LockIsolated<AlarmRequest?>(nil)
         let cancelled = LockIsolated<UUID?>(nil)
         let store = TestStore(initialState: state) {
             AlarmFeature()

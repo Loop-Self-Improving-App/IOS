@@ -26,7 +26,7 @@ struct LandingView: View {
                     Text("Loop")
                         .font(.system(size: 72))
                         .padding(.bottom, -10)
-                    Text("Wake up. Do one thing. Then your phone.")
+                    Text("Build better loops.")
 
                     Button("Get Started") { store.send(.getStartedTapped) }
                         .buttonStyle(.app)
