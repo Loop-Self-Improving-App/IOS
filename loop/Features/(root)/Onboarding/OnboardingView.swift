@@ -55,7 +55,11 @@ struct OnboardingView: View {
             VStack(spacing: Spacing.sm) {
                 if showsBars {
                     HStack(spacing: Spacing.lg) {
-                        Button("Back", systemImage: "chevron.left") { store.send(.backTapped, animation: morph) }
+                        Button {
+                            store.send(.backTapped, animation: morph)
+                        } label: {
+                            Label("Back", image: "IconNavBack")
+                        }
                             .labelStyle(.iconOnly)
                             .buttonStyle(.app(.secondary, size: .icon))
                             .disabled(!canGoBack)
@@ -78,9 +82,10 @@ struct OnboardingView: View {
                 .disabled(store.isCompleted)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: store.currentStep)
             }
-            .safeAreaPadding(.horizontal, Spacing.lg)
+            // Permission screens bring their own margins.
+            .safeAreaPadding(.horizontal, showsBars ? Spacing.lg : 0)
             .background(.backgroundPrimary)
-            .tint(.brand)
+            .tint(.controlTint)
             .onSwipeBack(isEnabled: canGoBack) { store.send(.backTapped) }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
@@ -95,7 +100,7 @@ struct OnboardingView: View {
         case .apps: showsBars ? ("Choose distracting apps", "") : nil // The permission screen has its own.
         case .morningWindow: ("How long should apps stay locked?", "")
         case .tasks: ("Wake-up Tasks", "You'll get one each morning.")
-        case .summary: ("You're set", "")
+        case .summary: ("Your morning", "")
         }
     }
 
@@ -103,13 +108,13 @@ struct OnboardingView: View {
     private var isDialStep: Bool {
         switch store.step {
         case .questions: if case .time = store.question.body { true } else { false }
-        case .alarm, .morningWindow, .summary: true
-        case .apps, .tasks: false
+        case .alarm, .morningWindow: true
+        case .apps, .tasks, .summary: false
         }
     }
 
     private var page: some View {
-        VStack(spacing: Spacing.lg) {
+        VStack(spacing: store.step == .tasks ? Spacing.xs : Spacing.lg) {
             if let heading {
                 OnboardingHeading(title: heading.title, subtitle: heading.subtitle, isForDial: isDialStep)
             }
@@ -117,7 +122,8 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .zIndex(-1) // Dial circles and scrolled rows pass behind the heading.
         }
-        .padding(.top, showsBars ? Spacing.lg : 0)
+        // In Figma the list headings sit higher than the question and dial ones.
+        .padding(.top, showsBars && store.step != .tasks && store.step != .apps ? Spacing.lg : 0)
     }
 
     @ViewBuilder
@@ -168,10 +174,6 @@ struct OnboardingView: View {
                             AlarmPreferencesView(store: store.scope(state: \.alarm, action: \.alarm))
                                 .disabled(isBusy)
                         }
-                        if isSummary {
-                            SummaryShortcutsView(store: store)
-                                .transition(.opacity)
-                        }
                         if !isSummary {
                             Spacer(minLength: 0)
                         }
@@ -200,7 +202,7 @@ struct OnboardingView: View {
                 } else if isBusy {
                     ProgressView()
                 } else {
-                    Image(systemName: "chevron.right")
+                    Image("IconNavNext")
                 }
             }
             .transition(.opacity)
@@ -218,7 +220,7 @@ struct OnboardingView: View {
             if isBusy {
                 ProgressView()
             } else {
-                Label(continueTitle, systemImage: "chevron.right").labelStyle(.iconOnly)
+                Label(continueTitle, image: "IconNavNext").labelStyle(.iconOnly)
             }
         }
         .buttonStyle(.app(size: size))

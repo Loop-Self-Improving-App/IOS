@@ -115,10 +115,6 @@ struct AlarmFeature {
 
     static let deniedMessage = "Alarm access is off. Turn it on in Settings to set an alarm."
 
-    /// Saves on the server first (invalid input never reaches the device), then
-    /// schedules on the device. An alarm that already has a serverID is replaced
-    /// with PUT, and its old AlarmKit alarm is cancelled, so going back to the
-    /// alarm step in onboarding and saving again never creates a second alarm.
     private func schedule(_ state: inout State) -> Effect<Action> {
         state.isSaving = true
         state.errorMessage = nil
@@ -132,7 +128,6 @@ struct AlarmFeature {
                         do {
                             serverID = try await alarmAPI.update(id, payload).id
                         } catch APIClient.Failure.httpStatus(404) {
-                            // Deleted on the server in the meantime: create it again.
                             serverID = try await alarmAPI.create(payload).id
                         }
                     } else {
@@ -147,7 +142,6 @@ struct AlarmFeature {
                     if synced.isEnabled {
                         await send(.saveSucceeded(try await alarmScheduler.schedule(synced, alarm.scheduledID)))
                     } else {
-                        // A switched-off alarm is kept on the server but must not ring.
                         if let scheduledID = alarm.scheduledID { try await alarmScheduler.cancel(scheduledID) }
                         await send(.saveSucceeded(nil))
                     }

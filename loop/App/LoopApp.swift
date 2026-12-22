@@ -8,8 +8,6 @@ struct LoopApp: App {
     var body: some Scene {
         WindowGroup {
             if context == .test {
-                // Unit tests create their own stores. The host must not start live
-                // authentication, keychain, or networking effects at launch.
                 Color.clear
             } else {
                 AppView(store: Store(initialState: AppFeature.State()) { AppFeature() })
@@ -21,7 +19,6 @@ struct LoopApp: App {
 struct AppView: View {
     let store: StoreOf<AppFeature>
 
-    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -44,10 +41,8 @@ struct AppView: View {
             }
         }
         .foregroundStyle(.textPrimary)
-        .tint(.brand)
-        .preferredColorScheme(appearance.colorScheme)
+        .tint(.controlTint)
         .onChange(of: scenePhase) { _, phase in
-            // Retry pending onboarding uploads whenever the app comes back.
             if phase == .active { store.send(.onboarding(.syncPending)) }
         }
     }

@@ -53,7 +53,6 @@ struct AlarmsFeature {
         Reduce { state, action in
             switch action {
             case .task, .refreshPulled, .retryTapped:
-                // Reload every time the tab appears, so alarms saved elsewhere show up.
                 return load(&state)
 
             case let .alarmsLoaded(alarms):
@@ -96,6 +95,7 @@ struct AlarmsFeature {
                 if let index = state.alarms.firstIndex(where: { $0.id == id }) {
                     state.alarms[index].isEnabled = wasOn
                 }
+                
                 state.errorMessage = "Could not update the alarm. Please try again."
                 return .none
 

@@ -8,16 +8,18 @@ struct AlarmScheduler: Sendable, DependencyKey {
     var requestAuthorization: @Sendable () async -> PermissionStatus
     var schedule: @Sendable (_ alarm: Alarm, _ replacing: UUID?) async throws -> UUID
     var cancel: @Sendable (_ id: UUID) async throws -> Void
+    /// Cancels all AlarmKit alarms on this device.
+    var cancelAll: @Sendable () async throws -> Void
 
-    /// The AlarmKit ID for a server alarm, always the same, so the list can cancel or
-    /// replace it without storing IDs on the device.
     nonisolated static func id(forServerID id: Int) -> UUID {
         let hex = String(id, radix: 16)
         return UUID(uuidString: "00000000-0000-4000-8000-" + String(repeating: "0", count: max(0, 12 - hex.count)) + hex)!
     }
 
     static let liveValue = Self(
-        authorizationStatus: { PermissionStatus(AlarmManager.shared.authorizationState) },
+        authorizationStatus: {
+            PermissionStatus(AlarmManager.shared.authorizationState)
+        },
         requestAuthorization: {
             (try? await AlarmManager.shared.requestAuthorization()).map(PermissionStatus.init) ?? .denied
         },
@@ -35,6 +37,19 @@ struct AlarmScheduler: Sendable, DependencyKey {
             if try manager.alarms.contains(where: { $0.id == id }) {
                 try manager.cancel(id: id)
             }
+        },
+        cancelAll: {
+            let manager = AlarmManager.shared
+            let alarms = try manager.alarms
+            var cancellationError: (any Error)?
+            for alarm in alarms {
+                do {
+                    try manager.cancel(id: alarm.id)
+                } catch {
+                    if cancellationError == nil { cancellationError = error }
+                }
+            }
+            if let cancellationError { throw cancellationError }
         }
     )
 
@@ -42,7 +57,8 @@ struct AlarmScheduler: Sendable, DependencyKey {
         authorizationStatus: unimplemented("AlarmScheduler.authorizationStatus", placeholder: .unknown),
         requestAuthorization: unimplemented("AlarmScheduler.requestAuthorization", placeholder: .denied),
         schedule: unimplemented("AlarmScheduler.schedule"),
-        cancel: unimplemented("AlarmScheduler.cancel")
+        cancel: unimplemented("AlarmScheduler.cancel"),
+        cancelAll: unimplemented("AlarmScheduler.cancelAll")
     )
 }
 

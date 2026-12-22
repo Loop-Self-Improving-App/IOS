@@ -10,7 +10,7 @@ struct OnboardingProgressBar: View {
             .fill(.border)
             .overlay(alignment: .leading) {
                 GeometryReader { geometry in
-                    Capsule().fill(.brand).frame(width: geometry.size.width * value)
+                    Capsule().fill(.controlTint).frame(width: geometry.size.width * value)
                 }
             }
             .frame(height: 2)

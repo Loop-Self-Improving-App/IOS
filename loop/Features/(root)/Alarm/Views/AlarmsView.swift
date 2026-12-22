@@ -10,10 +10,19 @@ import SwiftUI
 
 struct AlarmsView: View {
     let store: StoreOf<AlarmsFeature>
+    let onAdd: () -> Void
 
     var body: some View {
         content
-            .navigationTitle("Alarms")
+            .screenTitle("Alarms")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onAdd) {
+                        Label("New Alarm", image: "IconNavAdd")
+                    }
+                    .tint(.textPrimary)
+                }
+            }
             .task { store.send(.task) }
             .refreshable { await store.send(.refreshPulled).finish() }
     }
@@ -124,6 +133,6 @@ private struct AlarmRow: View {
                     ServerAlarm(id: 2, hour: 9, minute: 0, isRepeating: true, repeatDays: [.saturday, .sunday], label: "", sound: .birds, snoozeEnabled: false),
                 ]
             }
-        })
+        }, onAdd: {})
     }
 }

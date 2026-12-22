@@ -24,15 +24,15 @@ struct AlarmPreferencesView: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            IconButton(title: "Sound", systemImage: "music.note", value: alarm.sound.title) {
+            IconButton(title: "Sound", image: "IconAlarmSound", value: alarm.sound.title) {
                 sheet = .sound
             }
-            IconButton(title: "Snooze", systemImage: "bell", value: alarm.snoozeEnabled ? "On" : "Off", isOn: alarm.snoozeEnabled) {
+            IconButton(title: "Snooze", image: "IconAlarmSnooze", value: alarm.snoozeEnabled ? "On" : "Off", isOn: alarm.snoozeEnabled) {
                 store.alarm.snoozeEnabled.toggle()
             }
             .accessibilityAddTraits(.isToggle)
             .sensoryFeedback(.selection, trigger: alarm.snoozeEnabled)
-            IconButton(title: "Repeat", systemImage: "repeat", value: repeatSummary, isOn: alarm.isRepeating) {
+            IconButton(title: "Repeat", image: "IconAlarmRepeat", value: repeatSummary, isOn: alarm.isRepeating) {
                 sheet = .repeatDays
             }
         }
@@ -40,25 +40,16 @@ struct AlarmPreferencesView: View {
             SettingsSheet(title: sheet.rawValue) {
                 switch sheet {
                 case .sound:
-                    List(AlarmSound.allCases) { sound in
-                        Button {
+                    ForEach(AlarmSound.allCases) { sound in
+                        SettingsRow(title: sound.title, isSelected: alarm.sound == sound) {
                             store.alarm.sound = sound
-                        } label: {
-                            LabeledContent(sound.title) {
-                                if alarm.sound == sound { Image(systemName: "checkmark") }
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(.rect)
                         }
-                        .accessibilityAddTraits(alarm.sound == sound ? .isSelected : [])
                     }
                 case .repeatDays:
-                    List(AlarmWeekday.allCases) { day in
-                        Toggle(day.title, isOn: Binding {
-                            alarm.repeatDays.contains(day)
-                        } set: { isOn in
-                            if isOn { store.alarm.repeatDays.insert(day) } else { store.alarm.repeatDays.remove(day) }
-                        })
+                    ForEach(AlarmWeekday.allCases) { day in
+                        SettingsRow(title: "Every \(day.title)", isSelected: alarm.repeatDays.contains(day)) {
+                            store.alarm.repeatDays.formSymmetricDifference([day])
+                        }
                     }
                 }
             }
@@ -66,16 +57,43 @@ struct AlarmPreferencesView: View {
     }
 }
 
+private struct SettingsRow: View {
+    let title: String
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button(action: action) {
+                HStack {
+                    Text(title)
+                    Spacer()
+                    if isSelected {
+                        Image(systemName: "checkmark").foregroundStyle(.textSecondary)
+                    }
+                }
+                .foregroundStyle(.textPrimary)
+                .frame(minHeight: 52)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            Divider()
+        }
+        .padding(.horizontal, Spacing.sm)
+    }
+}
+
 /// A round icon button styled like the onboarding arrow; filled when its setting is on.
 private struct IconButton: View {
     let title: String
-    let systemImage: String
+    let image: String
     let value: String
     var isOn = false
     let action: () -> Void
 
     var body: some View {
-        Button(title, systemImage: systemImage, action: action)
+        Button(action: action) { Label(title, image: image) }
             .labelStyle(.iconOnly)
             .buttonStyle(isOn
                 ? .app(size: .largeIcon, tint: .foregroundPrimary, foreground: .foregroundInverse)
@@ -90,21 +108,18 @@ private struct SettingsSheet<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
+        BottomSheet {
+            Text(title)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(spacing: 0) { content }
+
+            Button("Done") { dismiss() }
+                .buttonStyle(.app)
         }
-        .tint(.textPrimary)
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }

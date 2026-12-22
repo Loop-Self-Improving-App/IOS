@@ -13,6 +13,7 @@ struct AlarmAPI: Sendable {
     var create: @Sendable (AlarmRequest) async throws -> ServerAlarm
     var update: @Sendable (_ id: Int, AlarmRequest) async throws -> ServerAlarm
     var delete: @Sendable (_ id: Int) async throws -> Void
+    var disableAll: @Sendable () async throws -> Void
 }
 
 extension AlarmAPI: DependencyKey {
@@ -32,6 +33,10 @@ extension AlarmAPI: DependencyKey {
         delete: { id in
             @Dependency(APIClient.self) var api
             try await api.delete("alarms/\(id)")
+        },
+        disableAll: {
+            @Dependency(APIClient.self) var api
+            try await api.post("alarms/disable-all")
         }
     )
 
@@ -39,6 +44,7 @@ extension AlarmAPI: DependencyKey {
         list: unimplemented("AlarmAPI.list"),
         create: unimplemented("AlarmAPI.create"),
         update: unimplemented("AlarmAPI.update"),
-        delete: unimplemented("AlarmAPI.delete")
+        delete: unimplemented("AlarmAPI.delete"),
+        disableAll: unimplemented("AlarmAPI.disableAll")
     )
 }

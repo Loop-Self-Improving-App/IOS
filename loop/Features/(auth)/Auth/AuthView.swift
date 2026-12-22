@@ -5,7 +5,6 @@ struct LoginView: View {
     let store: StoreOf<AuthFeature>
 
     @State private var showsProviders = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let steps = [
         ("01", "Your alarm rings.\nApps you pick lock."),
@@ -43,23 +42,20 @@ struct LoginView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .sheet(isPresented: $showsProviders) {
-            NavigationStack {
-                VStack(spacing: Spacing.lg) {
-                    Button("Continue with Apple", systemImage: "apple.logo") { login(.apple) }
-                        .buttonStyle(.app(tint: .foregroundPrimary, foreground: .foregroundInverse))
+            BottomSheet {
+                Text("Get started")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
 
-                    Button { login(.google) } label: {
-                        Label { Text("Continue with Google") } icon: { Image("GoogleIcon") }
-                    }
-                    .buttonStyle(.app(.secondary))
+                Button("Continue with Apple", systemImage: "apple.logo") { login(.apple) }
+                    .buttonStyle(.app(tint: .foregroundPrimary, foreground: .foregroundInverse))
+
+                Button { login(.google) } label: {
+                    Label { Text("Continue with Google") } icon: { Image("GoogleIcon") }
                 }
-                .padding(Spacing.lg)
-                .navigationTitle("Get started")
-                .navigationBarTitleDisplayMode(.inline)
+                .buttonStyle(.app(.secondary))
             }
             .tint(.textPrimary)
-            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(200)])
-            .presentationDragIndicator(.visible)
         }
     }
 

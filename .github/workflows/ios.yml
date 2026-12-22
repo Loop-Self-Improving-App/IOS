@@ -6,10 +6,14 @@ on:
     branches: [main, develop]
 permissions:
   contents: read
+# Cancel the older run when a newer commit arrives
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
-    runs-on: macos-26
-    timeout-minutes: 30
+    runs-on: macos-26-intel
+    timeout-minutes: 40
     steps:
       # Get the repository code
       - uses: actions/checkout@v5

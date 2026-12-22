@@ -4,13 +4,12 @@ import SwiftUI
 struct TaskDetailSheet: View {
     let store: StoreOf<TasksFeature>
     let task: ServerTask
-    @State private var height: CGFloat = 300
 
     private var isSelected: Bool { store.selectedTaskIDs.contains(task.id) }
     private var isLastTask: Bool { isSelected && store.pool.count == 1 }
 
     var body: some View {
-        VStack(spacing: Spacing.lg) {
+        BottomSheet {
             TaskArtwork(task: task)
                 .frame(width: 52, height: 52)
                 .padding(22)
@@ -46,14 +45,5 @@ struct TaskDetailSheet: View {
             .multilineTextAlignment(.center)
             .accessibilityLabel(isSelected ? "Remove \(task.name) from my tasks" : "Add \(task.name) to my tasks")
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.top, Spacing.xxl)
-        .padding(.bottom, Spacing.lg)
-        .fixedSize(horizontal: false, vertical: true)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { if $0 > 0 { height = ceil($0) } }
-        .presentationDetents([.height(height)], selection: .constant(.height(height)))
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(36)
-        .presentationBackground(Color.surfaceSheet)
     }
 }
