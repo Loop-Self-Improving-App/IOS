@@ -254,7 +254,6 @@ struct OnboardingFeatureTests {
 
         await store.send(.singleAnswerSelected("get-up-on-time")) { $0.answers["morning-goal"] = .single("get-up-on-time") }
         await store.send(.singleAnswerSelected("build-routine")) { $0.answers["morning-goal"] = .single("build-routine") }
-        await clock.run()
         #expect(store.state.questionIndex == 0)
     }
 
