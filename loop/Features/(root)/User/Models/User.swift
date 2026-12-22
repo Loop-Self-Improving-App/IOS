@@ -7,5 +7,5 @@ nonisolated struct User: Decodable, Equatable, Sendable {
     let avatarUrl: String
     let createdAt: Date
     let updatedAt: Date
-    var morningWindowMin: Int? = nil
+    var morningWindowMin: Int
 }

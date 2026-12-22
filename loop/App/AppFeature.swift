@@ -86,22 +86,24 @@ struct AppFeature {
             case .userUnauthorized:
                 guard state.route == .loadingUser else { return .none }
                 return .send(.auth(.logout))
+
+            case .auth(.accountDeleted):
+                let userPrefix = (state.user?.id ?? state.onboarding.userID).map { "user.\($0)." }
+                for key in defaults.dictionaryRepresentation().keys {
+                    if key.hasPrefix("notifications.") || userPrefix.map({ key.hasPrefix($0) }) == true {
+                        defaults.removeObject(forKey: key)
+                    }
+                }
+                // Remove drafts from versions that saved onboarding before account scoping.
+                for key in [OnboardingFeature.draftKey, OnboardingFeature.completedKey,
+                            OnboardingFeature.pendingSyncKey, OnboardingFeature.poolSyncedKey] {
+                    defaults.removeObject(forKey: key)
+                }
+                return clearUserState(&state)
                 
             case .auth(.delegate(.unauthenticated)):
                 state.route = .auth
-                state.user = nil
-                state.userError = nil
-                state.onboarding = OnboardingFeature.State()
-                state.root = RootFeature.State()
-                return .merge(
-                    [
-                        .cancel(id: CancelID.userFetch),
-                        .cancel(id: AlarmsFeature.CancelID.load),
-                        .cancel(id: TasksFeature.CancelID.load),
-                        .cancel(id: TasksFeature.CancelID.savePool)
-                    ]
-                    + OnboardingFeature.CancelID.allCases.map { .cancel(id: $0) }
-                )
+                return clearUserState(&state)
                 
             case .onboarding(.syncSucceeded(.complete)):
                 guard state.route == .root,
@@ -120,5 +122,27 @@ struct AppFeature {
                 return .none
             }
         }
+    }
+
+    private func clearUserState(_ state: inout State) -> Effect<Action> {
+        let alarmCancellations: [Effect<Action>] = state.root.alarms.alarms.map {
+            .cancel(id: AlarmsFeature.CancelID.toggle($0.id))
+        }
+        state.user = nil
+        state.userError = nil
+        state.onboarding = OnboardingFeature.State()
+        state.root = RootFeature.State()
+        return .merge(
+            [
+                .cancel(id: CancelID.userFetch),
+                .cancel(id: AlarmsFeature.CancelID.load),
+                .cancel(id: TasksFeature.CancelID.load),
+                .cancel(id: TasksFeature.CancelID.savePool),
+                .cancel(id: AlarmFeature.CancelID.errorDismissal),
+                .cancel(id: AppBlockingFeature.CancelID.authorization)
+            ]
+            + alarmCancellations
+            + OnboardingFeature.CancelID.allCases.map { .cancel(id: $0) }
+        )
     }
 }

@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Shown on the alarm step while alarm access is off.
 struct AlarmPermissionView: View {
-    var tint: Color = .brand
+    var tint: Color = .controlTint
     var title: String
     var description: String
     var primaryActionTitle: String
@@ -136,8 +136,10 @@ private struct AlarmIslandAnimation: View {
             .fill(.black)
             .overlay {
                 HStack(spacing: 14) {
-                    Image(systemName: "alarm.fill")
-                        .font(.system(size: 40, weight: .semibold))
+                    Image("IconAppAlarms")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 40, height: 40)
                         .foregroundStyle(tint)
                         .rotationEffect(.degrees(Double(frame.iconRotation)))
                         .frame(width: 48, height: 48)
@@ -154,8 +156,9 @@ private struct AlarmIslandAnimation: View {
 
                     Spacer(minLength: 0)
 
-                    Image(systemName: "xmark")
-                        .font(.system(size: 23, weight: .semibold))
+                    Image("IconNavClose")
+                        .resizable()
+                        .frame(width: 24, height: 24)
                         .foregroundStyle(.white)
                         .frame(width: 46, height: 46)
                         .background(Color("LoopPalette-Neutral-850"), in: Circle())

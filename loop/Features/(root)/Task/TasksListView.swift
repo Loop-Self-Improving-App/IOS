@@ -41,7 +41,7 @@ struct TasksListView: View {
             }
         }
         .background(.backgroundPrimary)
-        .navigationTitle("Tasks")
+        .screenTitle("Tasks")
         .sheet(item: $store.presentedTask.sending(\.taskPresented)) { task in
             TaskDetailSheet(store: store, task: task)
         }

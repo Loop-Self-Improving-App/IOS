@@ -2,21 +2,51 @@ import ComposableArchitecture
 import FamilyControls
 import SwiftUI
 
-/// The last onboarding step's page: the alarm on the same dials as the alarm step, read-only.
+/// The last onboarding step's page: what was chosen, one row each. A row jumps back to its step.
 struct OnboardingSummary: View {
     let store: StoreOf<OnboardingFeature>
 
-    @Environment(\.calendar) private var calendar
-
-    private var alarmTime: String {
-        let time = calendar.dateComponents([.hour, .minute], from: store.alarm.alarm.time)
-        return String(format: "%02d:%02d", time.hour ?? 0, time.minute ?? 0)
+    private var lockedCount: Int {
+        let selection = store.appBlocking.selection
+        return selection.categoryTokens.count + selection.applicationTokens.count
     }
 
     var body: some View {
-        ClockTimePicker(selection: .constant(store.alarm.alarm.time), isReadOnly: true)
-            .padding(.horizontal, -Spacing.lg)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Alarm at \(alarmTime)")
+        ScrollView {
+            VStack(spacing: Spacing.sm) {
+                row("Alarm", icon: "IconAppAlarms", value: store.alarm.alarm.time.formatted(date: .omitted, time: .shortened), step: .alarm)
+                row("Locked apps", icon: "IconAppLockedApps", value: "\(lockedCount)", step: .apps)
+                row("Locked for", icon: "IconInfoTime", value: "\(store.morningWindowMin ?? 30) min", step: .morningWindow)
+                row("Wake-up tasks", icon: "IconAppTasks", value: "\(store.selectedTaskIDs.count)", step: .tasks)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private func row(_ title: String, icon: String, value: String, step: OnboardingStep) -> some View {
+        Button { store.send(.editTapped(step), animation: .smooth(duration: 0.4)) } label: {
+            HStack(spacing: Spacing.md) {
+                Image(icon)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: Spacing.sm)
+                Text(value)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.textPrimary)
+            .padding(Spacing.lg)
+            .background(.surfacePrimary, in: .rect(cornerRadius: Spacing.xl))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Change")
     }
 }

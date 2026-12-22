@@ -7,7 +7,7 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// The "+" tab: the same clock and preferences as onboarding's alarm step, with a Save button.
+/// The alarm editor sheet: the same clock and preferences as onboarding's alarm step, with a Save button.
 struct NewAlarmView: View {
     let store: StoreOf<AlarmFeature>
 
@@ -28,7 +28,7 @@ struct NewAlarmView: View {
                             if store.isSaving {
                                 ProgressView()
                             } else {
-                                Text("Save")
+                                Text("Save").frame(minHeight: 24) // 56 tall, like the round buttons.
                             }
                         }
                         .buttonStyle(.app)
@@ -47,5 +47,7 @@ struct NewAlarmView: View {
                 }
             }
         }
+        // The dials and buttons are coloured to sit on this, not on the lighter dark-mode sheet.
+        .presentationBackground(Color.backgroundPrimary)
     }
 }

@@ -74,7 +74,8 @@ nonisolated struct APIRequest: Equatable, Sendable {
 // MARK: - Typed helpers for the domain clients
 
 /// Each helper expects the status the Go API returns for that method:
-/// GET/PUT → 200 with data, POST → 201 with data, PATCH/DELETE → 204 without a body.
+/// GET/PUT → 200 with data, POST creation → 201 with data.
+/// Bodyless POST commands and PATCH/DELETE → 204 without a body.
 /// Settings PATCH endpoints use the typed overload for a 200 response with data.
 nonisolated extension APIClient {
     func get<Value: Decodable & Sendable>(_ path: String, as _: Value.Type = Value.self) async throws -> Value {
@@ -83,6 +84,10 @@ nonisolated extension APIClient {
 
     func post<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type = Value.self) async throws -> Value {
         try unwrap(try await send(APIRequest(method: .post, path: path, body: JSONEncoder().encode(body), expectedStatus: 201)))
+    }
+
+    func post(_ path: String) async throws {
+        _ = try await send(APIRequest(method: .post, path: path, expectedStatus: 204))
     }
 
     func put<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type = Value.self) async throws -> Value {
