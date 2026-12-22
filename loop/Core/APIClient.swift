@@ -7,7 +7,8 @@ import Foundation
 /// `Failure.httpStatus`.
 ///
 /// It knows no endpoints. Each domain has its own small client built on it
-/// (`UserAPI`, `OnboardingAPI`, `AlarmAPI`), so a feature depends only on what it uses.
+/// (`UserAPI`, `OnboardingAPI`, `AlarmAPI`, `TasksAPI`), so a feature depends only on what it uses.
+///
 struct APIClient: Sendable {
     /// Sends one authenticated request and returns the body if the status matches.
     var send: @Sendable (APIRequest) async throws -> Data
@@ -74,6 +75,7 @@ nonisolated struct APIRequest: Equatable, Sendable {
 
 /// Each helper expects the status the Go API returns for that method:
 /// GET/PUT → 200 with data, POST → 201 with data, PATCH/DELETE → 204 without a body.
+/// Settings PATCH endpoints use the typed overload for a 200 response with data.
 nonisolated extension APIClient {
     func get<Value: Decodable & Sendable>(_ path: String, as _: Value.Type = Value.self) async throws -> Value {
         try unwrap(try await send(APIRequest(method: .get, path: path, expectedStatus: 200)))
@@ -89,6 +91,11 @@ nonisolated extension APIClient {
 
     func patch(_ path: String, body: some Encodable) async throws {
         _ = try await send(APIRequest(method: .patch, path: path, body: JSONEncoder().encode(body), expectedStatus: 204))
+    }
+
+    /// Some settings endpoints return the updated resource with HTTP 200.
+    func patch<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type) async throws -> Value {
+        try unwrap(try await send(APIRequest(method: .patch, path: path, body: JSONEncoder().encode(body), expectedStatus: 200)))
     }
 
     func delete(_ path: String) async throws {

@@ -78,7 +78,7 @@ struct AlarmsFeature {
                 let alarm = Alarm(state.alarms[index], calendar: calendar)
                 return .run { [calendar] send in
                     do {
-                        _ = try await alarmAPI.update(id, AlarmPayload(alarm, calendar: calendar))
+                        _ = try await alarmAPI.update(id, AlarmRequest(alarm, calendar: calendar))
                         if isOn {
                             _ = try await alarmScheduler.schedule(alarm, alarm.scheduledID)
                         } else if let scheduledID = alarm.scheduledID {

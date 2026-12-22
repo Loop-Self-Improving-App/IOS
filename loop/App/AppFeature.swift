@@ -72,7 +72,8 @@ struct AppFeature {
                 state.onboarding = .restored(
                     from: defaults,
                     userID: response.user.id,
-                    isCompleted: !response.requiresOnboarding
+                    isCompleted: !response.requiresOnboarding,
+                    morningWindowMin: response.user.morningWindowMin
                 )
                 state.route = state.onboarding.isCompleted ? .root : .onboarding
                 return .send(.onboarding(.task))
@@ -93,10 +94,20 @@ struct AppFeature {
                 state.onboarding = OnboardingFeature.State()
                 state.root = RootFeature.State()
                 return .merge(
-                    [.cancel(id: CancelID.userFetch), .cancel(id: AlarmsFeature.CancelID.load)]
+                    [
+                        .cancel(id: CancelID.userFetch),
+                        .cancel(id: AlarmsFeature.CancelID.load),
+                        .cancel(id: TasksFeature.CancelID.load),
+                        .cancel(id: TasksFeature.CancelID.savePool)
+                    ]
                     + OnboardingFeature.CancelID.allCases.map { .cancel(id: $0) }
                 )
                 
+            case .onboarding(.syncSucceeded(.complete)):
+                guard state.route == .root,
+                      state.root.tasks.hasLoaded || state.root.tasks.isLoading else { return .none }
+                return .send(.root(.tasks(.refreshPulled)))
+
             case .onboarding(.delegate(.completed)):
                 state.route = .root
                 return .none

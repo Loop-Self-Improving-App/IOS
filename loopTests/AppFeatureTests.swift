@@ -7,7 +7,7 @@ import Testing
 struct AppFeatureTests {
     private let defaults: UserDefaults
     private let user = User(
-        id: 42, email: "user@example.com", name: "Alex", avatarURL: "",
+        id: 42, email: "user@example.com", name: "Alex", avatarUrl: "",
         createdAt: Date(timeIntervalSince1970: 0),
         updatedAt: Date(timeIntervalSince1970: 0)
     )
@@ -33,7 +33,7 @@ struct AppFeatureTests {
         defaults.set(requiresOnboarding, forKey: "user.42.onboarding.completed")
         let response = UserResponse(user: user, requiresOnboarding: requiresOnboarding)
         let store = makeStore {
-            $0[APIClient.self].fetchUser = { response }
+            $0[UserAPI.self].fetchUser = { response }
         }
 
         await store.send(.auth(.delegate(.authenticated))) {
@@ -45,7 +45,7 @@ struct AppFeatureTests {
                 $0.user = user
                 $0.onboarding.userID = user.id
                 $0.onboarding.isCompleted = !requiresOnboarding
-                $0.route = requiresOnboarding ? .onboarding : .home
+                $0.route = requiresOnboarding ? .onboarding : .root
             }
         }
         await store.receive(.onboarding(.task))
@@ -55,7 +55,7 @@ struct AppFeatureTests {
         let response = UserResponse(user: user, requiresOnboarding: false)
         let store = makeStore(AppFeature.State()) {
             $0[AuthTokenStore.self].load = { "session-token" }
-            $0[APIClient.self].fetchUser = { response }
+            $0[UserAPI.self].fetchUser = { response }
         }
 
         await store.send(.splashFinished)
@@ -70,7 +70,7 @@ struct AppFeatureTests {
                 $0.user = user
                 $0.onboarding.userID = user.id
                 $0.onboarding.isCompleted = true
-                $0.route = .home
+                $0.route = .root
             }
         }
         await store.receive(.onboarding(.task))
@@ -80,7 +80,7 @@ struct AppFeatureTests {
         let response = UserResponse(user: user, requiresOnboarding: false)
         let attempts = LockIsolated(0)
         let store = makeStore {
-            $0[APIClient.self].fetchUser = {
+            $0[UserAPI.self].fetchUser = {
                 let attempt = attempts.withValue {
                     $0 += 1
                     return $0
@@ -100,7 +100,7 @@ struct AppFeatureTests {
                 $0.user = user
                 $0.onboarding.userID = user.id
                 $0.onboarding.isCompleted = true
-                $0.route = .home
+                $0.route = .root
             }
         }
         await store.receive(.onboarding(.task))
@@ -112,7 +112,7 @@ struct AppFeatureTests {
         let store = makeStore(AppFeature.State(route: .auth)) {
             $0[AuthClient.self].authenticate = { _ in AuthSession(token: "session-token") }
             $0[AuthTokenStore.self].save = { savedToken.setValue($0) }
-            $0[APIClient.self].fetchUser = {
+            $0[UserAPI.self].fetchUser = {
                 #expect(savedToken.value == "session-token")
                 return response
             }
@@ -129,7 +129,7 @@ struct AppFeatureTests {
                 $0.user = user
                 $0.onboarding.userID = user.id
                 $0.onboarding.isCompleted = true
-                $0.route = .home
+                $0.route = .root
             }
         }
         await store.receive(.onboarding(.task))
@@ -139,7 +139,7 @@ struct AppFeatureTests {
         let clock = TestClock()
         let response = UserResponse(user: user, requiresOnboarding: false)
         let store = makeStore {
-            $0[APIClient.self].fetchUser = {
+            $0[UserAPI.self].fetchUser = {
                 try await clock.sleep(for: .seconds(1))
                 return response
             }
@@ -160,7 +160,7 @@ struct AppFeatureTests {
     @Test func unauthorizedResponseClearsTheTokenAndShowsAuthentication() async {
         let deleted = LockIsolated(false)
         let store = makeStore {
-            $0[APIClient.self].fetchUser = { throw APIClient.Failure.unauthorized }
+            $0[UserAPI.self].fetchUser = { throw APIClient.Failure.unauthorized }
             $0[AuthTokenStore.self].delete = { deleted.setValue(true) }
         }
         // A reset creates a fresh default alarm timestamp; assert session/routing explicitly.
@@ -181,7 +181,7 @@ struct AppFeatureTests {
     func clearingTokenAfterAccountLoadFailure(deleteFails: Bool) async {
         let deleted = LockIsolated(false)
         let store = makeStore {
-            $0[APIClient.self].fetchUser = { throw URLError(.notConnectedToInternet) }
+            $0[UserAPI.self].fetchUser = { throw URLError(.notConnectedToInternet) }
             $0[AuthTokenStore.self].delete = {
                 if deleteFails { throw KeychainError.invalidData }
                 deleted.setValue(true)
@@ -220,7 +220,7 @@ struct AppFeatureTests {
 
     @Test func failedLogoutPreservesTheSessionAndRoute() async {
         var state = authenticatedState()
-        state.route = .home
+        state.route = .root
         state.user = user
         let store = makeStore(state) {
             $0[AuthTokenStore.self].delete = { throw KeychainError.invalidData }
@@ -231,7 +231,7 @@ struct AppFeatureTests {
             $0.auth.isLoading = false
             $0.auth.errorMessage = "Could not sign out. Please try again."
         }
-        #expect(store.state.route == .home)
+        #expect(store.state.route == .root)
         #expect(store.state.user == user)
     }
 
@@ -251,26 +251,26 @@ struct AppFeatureTests {
     }
 
     @Test func locallyCompletedOnboardingStaysOnHomeWhileCompletionIsPending() async throws {
-        let draft = OnboardingDraft(step: .summary, answers: ["morning-goal": .single("build-routine")])
+        let draft = OnboardingDraft(step: .summary, answers: ["morning-goal": .single("build-routine")], taskIDs: ["get-up"], morningWindowMin: 45)
         defaults.set(try JSONEncoder().encode(draft), forKey: "user.42.onboarding.draft")
         defaults.set(true, forKey: "user.42.onboarding.completed")
         defaults.set("complete", forKey: "user.42.onboarding.pending-sync")
         let response = UserResponse(user: user, requiresOnboarding: true)
         let store = makeStore {
-            $0[APIClient.self].fetchUser = { response }
-            $0[APIClient.self].updateOnboarding = { _, _ in throw APIClient.Failure.unauthorized }
+            $0[UserAPI.self].fetchUser = { response }
+            $0[UserAPI.self].updateUser = { _ in throw APIClient.Failure.unauthorized }
         }
         store.exhaustivity = .off
 
         await store.send(.auth(.delegate(.authenticated)))
         await store.receive(.userFetched(response))
-        #expect(store.state.route == .home)
+        #expect(store.state.route == .root)
         #expect(store.state.onboarding.isCompleted)
         #expect(store.state.onboarding.answers == draft.answers)
         await store.receive(.onboarding(.task))
         await store.receive(.onboarding(.authenticationRequired))
         #expect(store.state.onboarding.pendingSync == .complete)
-        #expect(store.state.route == .home)
+        #expect(store.state.route == .root)
         #expect(defaults.data(forKey: "user.42.onboarding.draft") != nil)
     }
 
@@ -297,4 +297,24 @@ struct AppFeatureTests {
         state.auth.session = AuthSession(token: "session-token")
         return state
     }
+    @Test func finishingOnboardingSyncRefreshesAnAlreadyLoadedTaskPool() async {
+        let task = ServerTask(id: 1, slug: "get-up", name: "Get Up", summary: "Walk 20 steps", description: "Walk 20 steps with your phone. Reach the step goal to unlock your apps.", assetKey: "TaskGetUp.png", verificationType: "step_count", defaultTarget: 20, targetUnit: "steps", isActive: true, sortOrder: 1, createdAt: Date(timeIntervalSince1970: 0))
+        var state = authenticatedState()
+        state.route = .root
+        state.onboarding.isCompleted = true
+        state.onboarding.pendingSync = .complete
+        state.root.tasks.hasLoaded = true
+        let store = makeStore(state) {
+            $0[TasksAPI.self].list = { [task] }
+            $0[TasksAPI.self].getPool = { [task] }
+        }
+        await store.send(.onboarding(.syncSucceeded(.complete))) { $0.onboarding.pendingSync = nil }
+        await store.receive(.root(.tasks(.refreshPulled))) { $0.root.tasks.isLoading = true }
+        await store.receive(.root(.tasks(.tasksLoaded([task], pool: [task])))) {
+            $0.root.tasks.isLoading = false
+            $0.root.tasks.tasks = [task]
+            $0.root.tasks.pool = [task]
+        }
+    }
+
 }

@@ -34,7 +34,7 @@ struct OnboardingView: View {
         case .alarm: store.alarm.authorizationStatus != .requesting
         case .apps: store.appBlocking.errorMessage == nil
         case .tasks: !store.selectedTaskIDs.isEmpty
-        case .summary: true
+        case .morningWindow, .summary: true
         }
     }
 
@@ -60,7 +60,7 @@ struct OnboardingView: View {
                             .buttonStyle(.app(.secondary, size: .icon))
                             .disabled(!canGoBack)
 
-                        ProgressBar(value: Double(store.currentStep) / Double(OnboardingFeature.State.stepCount))
+                        OnboardingProgressBar(value: Double(store.currentStep) / Double(OnboardingFeature.State.stepCount))
 
                         if showsArrowInTopBar {
                             continueButton(size: .icon)
@@ -93,6 +93,7 @@ struct OnboardingView: View {
         case .questions: (store.question.heading, store.question.subHeading)
         case .alarm: showsBars ? ("Set your alarm", "") : nil // The permission screen has its own.
         case .apps: showsBars ? ("Choose distracting apps", "") : nil // The permission screen has its own.
+        case .morningWindow: ("How long should apps stay locked?", "")
         case .tasks: ("Wake-up Tasks", "You'll get one each morning.")
         case .summary: ("You're set", "")
         }
@@ -102,7 +103,7 @@ struct OnboardingView: View {
     private var isDialStep: Bool {
         switch store.step {
         case .questions: if case .time = store.question.body { true } else { false }
-        case .alarm, .summary: true
+        case .alarm, .morningWindow, .summary: true
         case .apps, .tasks: false
         }
     }
@@ -128,6 +129,20 @@ struct OnboardingView: View {
             AlarmView(store: store.scope(state: \.alarm, action: \.alarm))
         case .apps:
             AppBlockingView(store: store.scope(state: \.appBlocking, action: \.appBlocking))
+        case .morningWindow:
+            ClockWheel(
+                value: Binding(
+                    get: { store.morningWindowMin ?? MorningLockDuration.thirty.rawValue },
+                    set: { store.send(.morningWindowSelected($0)) }
+                ),
+                values: MorningLockDuration.allCases.map(\.rawValue),
+                label: "App lock duration",
+                axis: .horizontal,
+                wraps: false,
+                unit: "min"
+            )
+            .accessibilityIdentifier("morning-window-picker")
+            .padding(.horizontal, -Spacing.lg)
         case .tasks:
             TasksView(store: store, isScrolling: $isScrolling)
         case .summary:
@@ -150,11 +165,11 @@ struct OnboardingView: View {
                 if showsArrow {
                     HStack(alignment: .center) {
                         if store.step == .alarm {
-                            AlarmPreferences(store: store.scope(state: \.alarm, action: \.alarm))
+                            AlarmPreferencesView(store: store.scope(state: \.alarm, action: \.alarm))
                                 .disabled(isBusy)
                         }
                         if isSummary {
-                            SummaryShortcuts(store: store)
+                            SummaryShortcutsView(store: store)
                                 .transition(.opacity)
                         }
                         if !isSummary {
@@ -190,7 +205,7 @@ struct OnboardingView: View {
             }
             .transition(.opacity)
         }
-        .buttonStyle(MorphingButtonStyle(isExpanded: isExpanded))
+        .buttonStyle(OnboardingContinueButtonStyle(isExpanded: isExpanded))
         .accessibilityLabel(continueTitle)
         .disabled(!canContinue || isBusy || store.isCompleted)
     }
@@ -212,77 +227,6 @@ struct OnboardingView: View {
     }
 }
 
-/// A solid capsule rather than Liquid Glass: glass is rebuilt instead of resized when its
-/// width changes this much, so it can't animate from a circle to full width.
-private struct MorphingButtonStyle: ButtonStyle {
-    let isExpanded: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        StyledLabel(configuration: configuration, isExpanded: isExpanded)
-    }
-
-    private struct StyledLabel: View {
-        let configuration: Configuration
-        let isExpanded: Bool
-
-        @Environment(\.isEnabled) private var isEnabled
-
-        var body: some View {
-            configuration.label
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Color(isEnabled ? "LoopSemantic-Button-Primary-Foreground" : "LoopSemantic-Button-Disabled-Foreground"))
-                .frame(minWidth: 56, maxWidth: isExpanded ? .infinity : 56, minHeight: 56)
-                .clipShape(.capsule) // Keep the cross-fading label inside the shape while it stretches.
-                .background(Color(isEnabled ? "LoopSemantic-Button-Primary-Tint" : "LoopSemantic-Button-Disabled-Tint"), in: .capsule)
-                .shadow(color: .black.opacity(0.1), radius: 10, y: 4)
-                .contentShape(.capsule)
-                .scaleEffect(configuration.isPressed ? 0.96 : 1)
-                .animation(.snappy(duration: 0.15), value: configuration.isPressed)
-        }
-    }
-}
-
-private struct ProgressBar: View {
-    let value: Double
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Capsule()
-            .fill(.border)
-            .overlay(alignment: .leading) {
-                GeometryReader { geometry in
-                    Capsule().fill(.brand).frame(width: geometry.size.width * value)
-                }
-            }
-            .frame(height: 2)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: value)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Onboarding progress")
-            .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
-    }
-}
-
-/// Slides pages in the direction of travel. A page that is leaving reads the store to learn
-/// where the flow is going, so going back never reuses the page's old forward direction.
-struct OnboardingPageTransition: Transition {
-    let store: StoreOf<OnboardingFeature>
-    let page: Int
-    let reduceMotion: Bool
-
-    func body(content: Content, phase: TransitionPhase) -> some View {
-        content
-            .offset(x: horizontalOffset(for: phase))
-            .opacity(phase.isIdentity ? 1 : 0)
-    }
-
-    func horizontalOffset(for phase: TransitionPhase) -> CGFloat {
-        guard !phase.isIdentity, !reduceMotion else { return 0 }
-        let movesRight = phase == .willAppear ? !store.isNavigatingBack : store.currentStep < page
-        return movesRight ? Spacing.lg : -Spacing.lg
-    }
-}
-
 #Preview {
     OnboardingView(store: Store(initialState: OnboardingFeature.State()) { OnboardingFeature() })
 }
@@ -290,7 +234,12 @@ struct OnboardingPageTransition: Transition {
 #Preview("Dark • Alarm") {
     OnboardingView(store: Store(initialState: OnboardingFeature.State(
         step: .alarm,
-        alarm: AlarmFeature.State(authorizationStatus: .authorized)
+        alarm: AlarmFeature.State(authorizationStatus: .authorized),
     )) { OnboardingFeature() })
     .preferredColorScheme(.dark)
+}
+
+#Preview("Dark • Morning lock") {
+    OnboardingView(store: Store(initialState: OnboardingFeature.State(step: .morningWindow)) { OnboardingFeature() })
+        .preferredColorScheme(.dark)
 }

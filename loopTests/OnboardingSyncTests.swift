@@ -23,6 +23,9 @@ struct OnboardingSyncTests {
             $0.defaultAppStorage = defaults
             $0.continuousClock = TestClock() // Auto-advance never fires on its own here.
             $0[APIClient.self] = .live(session: server.session, baseURL: server.baseURL)
+            $0[OnboardingAPI.self] = .liveValue
+            $0[UserAPI.self] = .liveValue
+            $0[TasksAPI.self] = .liveValue
             $0[AuthTokenStore.self].load = { "test-token" }
             dependencies(&$0)
         }
@@ -160,7 +163,7 @@ struct OnboardingSyncTests {
     @Test func offlineCompletionSurvivesRelaunchAndSyncsInTheBackground() async throws {
         let requests = LockIsolated<[URLRequest]>([])
         let server = try OnboardingURLProtocol.fixture(onRequest: { request in requests.withValue { $0.append(request) } })
-        let store = makeStore(OnboardingFeature.State(step: .summary, isConnected: false), server: server)
+        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: 45, selectedTaskIDs: ["get-up"], isConnected: false), server: server)
 
         await store.send(.finishTapped) {
             $0.isCompleted = true
@@ -175,9 +178,15 @@ struct OnboardingSyncTests {
 
         let reopened = makeStore(restored, server: server)
         await reopened.send(.task)
+        await reopened.receive(.poolSelectionSaved)
         await reopened.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
 
-        #expect(requests.value.first?.url?.path == "/api/v1/onboarding/complete")
+        #expect(requests.value.map { $0.url?.path } == ["/api/v1/users/me", "/api/v1/tasks", "/api/v1/users/me/task-pool", "/api/v1/onboarding/complete"])
+        let setting = try JSONDecoder().decode(UpdateUserRequest.self, from: try #require(requests.value.first?.httpBody))
+        #expect(setting.morningWindowMin == 45)
+        let poolRequest = try #require(requests.value.first { $0.httpMethod == "PUT" })
+        let selection = try JSONDecoder().decode(UpdateTaskPoolRequest.self, from: try #require(poolRequest.httpBody))
+        #expect(selection.taskIds == [1])
         #expect(defaults.data(forKey: OnboardingFeature.draftKey) == nil)
         #expect(defaults.string(forKey: OnboardingFeature.pendingSyncKey) == nil)
         #expect(defaults.bool(forKey: OnboardingFeature.completedKey))
@@ -200,4 +209,90 @@ struct OnboardingSyncTests {
         connection.continuation.finish()
         await store.finish()
     }
+    @Test func failedUserUpdateNeverSubmitsCompletionAndRetriesInOrder() async throws {
+        let requests = LockIsolated<[URLRequest]>([])
+        let userAttempts = LockIsolated(0)
+        let clock = TestClock()
+        let server = try OnboardingURLProtocol.fixture(statusForRequest: { request in
+            if request.url?.path.hasSuffix("users/me") == true {
+                return userAttempts.withValue { count in
+                    count += 1
+                    return count == 1 ? 500 : 200
+                }
+            }
+            return request.url?.path.hasPrefix("/api/v1/onboarding/") == true ? 204 : 200
+        }, onRequest: { request in requests.withValue { $0.append(request) } })
+        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: 60, selectedTaskIDs: ["get-up"], isConnected: false), server: server) {
+            $0.continuousClock = clock
+        }
+        await store.send(.finishTapped) {
+            $0.isCompleted = true
+            $0.pendingSync = .complete
+        }
+        await store.receive(.delegate(.completed))
+        await store.send(.connectivityChanged(true)) { $0.isConnected = true }
+        await store.receive(.syncFailed)
+        #expect(requests.value.map { $0.url?.path } == ["/api/v1/users/me"])
+        #expect(defaults.data(forKey: OnboardingFeature.draftKey) != nil)
+        await clock.advance(by: .seconds(30))
+        await store.receive(.syncPending)
+        await store.receive(.poolSelectionSaved)
+        await store.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
+        #expect(requests.value.map { $0.url?.path } == ["/api/v1/users/me", "/api/v1/users/me", "/api/v1/tasks", "/api/v1/users/me/task-pool", "/api/v1/onboarding/complete"])
+    }
+
+    @Test func completionRetryDoesNotOverwriteAnAlreadySavedPool() async throws {
+        let attempts = LockIsolated(0)
+        let requests = LockIsolated<[URLRequest]>([])
+        let clock = TestClock()
+        let server = try OnboardingURLProtocol.fixture(statusForRequest: { request in
+            if request.url?.path == "/api/v1/onboarding/complete" {
+                return attempts.withValue { count in
+                    count += 1
+                    return count == 1 ? 500 : 204
+                }
+            }
+            return 200
+        }, onRequest: { request in requests.withValue { $0.append(request) } })
+        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: 45, selectedTaskIDs: ["get-up"], isConnected: false), server: server) {
+            $0.continuousClock = clock
+        }
+        await store.send(.finishTapped) { $0.isCompleted = true; $0.pendingSync = .complete }
+        await store.receive(.delegate(.completed))
+        await store.send(.connectivityChanged(true)) { $0.isConnected = true }
+        await store.receive(.poolSelectionSaved)
+        await store.receive(.syncFailed)
+        #expect(defaults.bool(forKey: OnboardingFeature.poolSyncedKey))
+        await clock.advance(by: .seconds(30))
+        await store.receive(.syncPending)
+        await store.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
+        #expect(requests.value.filter { $0.httpMethod == "PUT" }.count == 1)
+        #expect(!defaults.bool(forKey: OnboardingFeature.poolSyncedKey))
+    }
+
+    @Test func aFailedPoolSavePreventsOnboardingCompletionUntilRetry() async throws {
+        let attempts = LockIsolated(0)
+        let requests = LockIsolated<[URLRequest]>([])
+        let clock = TestClock()
+        let server = try OnboardingURLProtocol.fixture(statusForRequest: { request in
+            if request.url?.path == "/api/v1/users/me/task-pool" {
+                return attempts.withValue { count in count += 1; return count == 1 ? 500 : 200 }
+            }
+            return request.url?.path.hasPrefix("/api/v1/onboarding/") == true ? 204 : 200
+        }, onRequest: { request in requests.withValue { $0.append(request) } })
+        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: 45, selectedTaskIDs: ["get-up"], isConnected: false), server: server) {
+            $0.continuousClock = clock
+        }
+        await store.send(.finishTapped) { $0.isCompleted = true; $0.pendingSync = .complete }
+        await store.receive(.delegate(.completed))
+        await store.send(.connectivityChanged(true)) { $0.isConnected = true }
+        await store.receive(.syncFailed)
+        #expect(!defaults.bool(forKey: OnboardingFeature.poolSyncedKey))
+        #expect(!requests.value.contains { $0.url?.path == "/api/v1/onboarding/complete" })
+        await clock.advance(by: .seconds(30))
+        await store.receive(.syncPending)
+        await store.receive(.poolSelectionSaved)
+        await store.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
+    }
+
 }

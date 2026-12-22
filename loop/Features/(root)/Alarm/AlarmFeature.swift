@@ -126,7 +126,7 @@ struct AlarmFeature {
             .cancel(id: CancelID.errorDismissal),
             .run { [alarm = state.alarm, calendar] send in
                 do {
-                    let payload = AlarmPayload(alarm, calendar: calendar)
+                    let payload = AlarmRequest(alarm, calendar: calendar)
                     let serverID: Int
                     if let id = alarm.serverID {
                         do {

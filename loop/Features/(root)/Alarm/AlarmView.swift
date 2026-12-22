@@ -14,7 +14,7 @@ struct AlarmView: View {
         VStack(spacing: Spacing.lg) {
             if store.authorizationStatus == .denied {
                 Spacer()
-                AlarmPermission(
+                AlarmPermissionView(
                     title: "Never sleep through an alarm with Loop",
                     description: "Alarm access is off. Turn it on in Settings so Loop can wake you at the time you choose.",
                     primaryActionTitle: "Open Settings",
