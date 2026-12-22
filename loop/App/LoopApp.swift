@@ -21,6 +21,7 @@ struct LoopApp: App {
 struct AppView: View {
     let store: StoreOf<AppFeature>
 
+    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -42,6 +43,9 @@ struct AppView: View {
                 )
             }
         }
+        .foregroundStyle(.textPrimary)
+        .tint(.brand)
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: scenePhase) { _, phase in
             // Retry pending onboarding uploads whenever the app comes back.
             if phase == .active { store.send(.onboarding(.syncPending)) }
@@ -60,7 +64,7 @@ struct AppView: View {
                     ProgressView("Clearing saved token…")
                 }
                 if let error = store.auth.errorMessage {
-                    Text(error).foregroundStyle(.red)
+                    Text(error).foregroundStyle(.danger)
                 }
             } else {
                 ProgressView("Loading your account…")

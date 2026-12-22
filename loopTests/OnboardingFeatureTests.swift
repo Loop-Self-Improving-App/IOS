@@ -14,14 +14,102 @@ struct OnboardingFeatureTests {
         defaults = try #require(UserDefaults(suiteName: "loop.onboarding.tests.\(UUID())"))
     }
 
-    private func makeStore(_ state: OnboardingFeature.State) -> TestStoreOf<OnboardingFeature> {
+    private func makeStore(
+        _ state: OnboardingFeature.State,
+        withDependencies update: (inout DependencyValues) -> Void = { _ in }
+    ) -> TestStoreOf<OnboardingFeature> {
         TestStore(initialState: state) {
             OnboardingFeature()
         } withDependencies: {
             $0.defaultAppStorage = defaults
             $0.continuousClock = clock
+            update(&$0)
         }
     }
+
+    // MARK: - Backend tasks
+
+    @Test func tasksLoadInDisplayOrderWithoutChangingSavedSelections() async {
+        let walk = task(id: 2, sortOrder: 2)
+        let getUp = task(id: 1, sortOrder: 1)
+        let inactive = task(id: 3, sortOrder: 0, isActive: false)
+        let response = [walk, inactive, getUp]
+        let store = makeStore(OnboardingFeature.State(selectedTaskIDs: ["walk"], isConnected: false)) {
+            $0[TasksAPI.self].list = { response }
+        }
+
+        await store.send(.tasksRequested) {
+            $0.isLoadingTasks = true
+        }
+        await store.receive(.tasksLoaded(response)) {
+            $0.isLoadingTasks = false
+            $0.hasLoadedTasks = true
+            $0.tasks = [getUp, walk]
+        }
+
+        #expect(store.state.selectedTaskIDs == ["walk"])
+
+        // Returning to the screen reuses the loaded catalog.
+        await store.send(.tasksRequested)
+    }
+
+    @Test func failedTaskLoadingCanBeRetried() async {
+        let attempts = LockIsolated(0)
+        let message = "Could not load tasks. Please try again."
+        let store = makeStore(OnboardingFeature.State(isConnected: false)) {
+            $0[TasksAPI.self].list = {
+                let attempt = attempts.withValue { count in
+                    count += 1
+                    return count
+                }
+                if attempt == 1 { throw APIClient.Failure.httpStatus(500) }
+                return []
+            }
+        }
+
+        await store.send(.tasksRequested) {
+            $0.isLoadingTasks = true
+        }
+        await store.receive(.tasksFailed(message)) {
+            $0.isLoadingTasks = false
+            $0.tasksErrorMessage = message
+        }
+        await store.send(.tasksRequested) {
+            $0.isLoadingTasks = true
+            $0.tasksErrorMessage = nil
+        }
+        await store.receive(.tasksLoaded([])) {
+            $0.isLoadingTasks = false
+            $0.hasLoadedTasks = true
+        }
+
+        #expect(attempts.value == 2)
+    }
+
+    @Test func taskLoadingDoesNotStartAnotherRequestWhileLoading() async {
+        let store = makeStore(OnboardingFeature.State(isLoadingTasks: true, isConnected: false))
+
+        await store.send(.tasksRequested)
+    }
+
+    private func task(id: Int, sortOrder: Int, isActive: Bool = true) -> ServerTask {
+        ServerTask(
+            id: id,
+            slug: id == 1 ? "get-up" : "walk",
+            name: id == 1 ? "Get Up" : "Walk",
+            summary: "Walk 20 steps",
+            description: "Walk 20 steps with your phone. Reach the step goal to unlock your apps.",
+            assetKey: "TaskGetUp.png",
+            verificationType: "step_count",
+            defaultTarget: 20,
+            targetUnit: "steps",
+            isActive: isActive,
+            sortOrder: sortOrder,
+            createdAt: Date(timeIntervalSince1970: 0)
+        )
+    }
+
+    // MARK: - Navigation and persistence
 
     @Test func backThenContinueReversesTheTransitionDirection() async {
         let store = makeStore(OnboardingFeature.State(questionIndex: 1, isConnected: false))
@@ -56,7 +144,7 @@ struct OnboardingFeatureTests {
         ))
 
         await store.send(action) {
-            $0.step = isAppBlocking ? .tasks : .apps
+            $0.step = isAppBlocking ? .morningWindow : .apps
             $0.isNavigatingBack = false
             $0.pendingSync = .update
         }
@@ -103,7 +191,7 @@ struct OnboardingFeatureTests {
         ))
 
         await store.send(.nextTapped) {
-            $0.step = .tasks
+            $0.step = .morningWindow
             $0.pendingSync = .update
         }
         await store.send(.backTapped) {
@@ -118,8 +206,12 @@ struct OnboardingFeatureTests {
 
         await store.send(.appBlocking(.permissionSkipped))
         await store.receive(.appBlocking(.delegate(.skipped))) {
-            $0.step = .tasks
+            $0.step = .morningWindow
             $0.pendingSync = .update
+        }
+        await store.send(.nextTapped) {
+            $0.step = .tasks
+            $0.morningWindowMin = 30
         }
         await store.send(.nextTapped) // No task picked yet.
         await store.send(.taskToggled("walk")) { $0.selectedTaskIDs = ["walk"] }
@@ -257,5 +349,49 @@ struct OnboardingFeatureTests {
 
         let restored = OnboardingFeature.State.restored(from: defaults)
         #expect(Question.all.indices.contains(restored.questionIndex))
+    }
+}
+
+@MainActor
+struct MorningWindowOnboardingTests {
+    @Test(arguments: [30, 45, 60])
+    func selectionSurvivesNavigationAndRelaunch(minutes: Int) async throws {
+        let defaults = try #require(UserDefaults(suiteName: "loop.morning-window.\(UUID())"))
+        let store = TestStore(initialState: OnboardingFeature.State(step: .morningWindow, isConnected: false)) {
+            OnboardingFeature()
+        } withDependencies: { $0.defaultAppStorage = defaults }
+        await store.send(.morningWindowSelected(minutes)) { $0.morningWindowMin = minutes }
+        await store.send(.nextTapped) {
+            $0.step = .tasks
+            $0.pendingSync = .update
+        }
+        await store.send(.backTapped) {
+            $0.step = .morningWindow
+            $0.isNavigatingBack = true
+        }
+        #expect(OnboardingFeature.State.restored(from: defaults).morningWindowMin == minutes)
+    }
+
+    @Test func unsupportedDurationIsIgnoredAndFinishRequiresAChoice() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "loop.morning-window.\(UUID())"))
+        let store = TestStore(initialState: OnboardingFeature.State(step: .summary, isConnected: false)) {
+            OnboardingFeature()
+        } withDependencies: { $0.defaultAppStorage = defaults }
+        await store.send(.morningWindowSelected(15))
+        await store.send(.finishTapped) { $0.step = .morningWindow }
+        #expect(!store.state.isCompleted)
+    }
+
+    @Test func olderDraftsReturnToTheNewRequiredStep() throws {
+        let defaults = try #require(UserDefaults(suiteName: "loop.morning-window.\(UUID())"))
+        // Missing optional fields must keep existing persisted drafts readable.
+        defaults.set(Data(#"{"step":"summary","questionIndex":0,"answers":{},"distractingApps":[],"taskIDs":[]}"#.utf8), forKey: OnboardingFeature.draftKey)
+        defaults.set(true, forKey: OnboardingFeature.completedKey)
+        defaults.set("complete", forKey: OnboardingFeature.pendingSyncKey)
+        let restored = OnboardingFeature.State.restored(from: defaults, isCompleted: false)
+        #expect(restored.step == .morningWindow)
+        #expect(restored.morningWindowMin == nil)
+        #expect(!restored.isCompleted)
+        #expect(restored.pendingSync == .update)
     }
 }

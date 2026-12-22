@@ -14,38 +14,24 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $store.selectedTab.sending(\.tabSelected)) {
-            Tab("Alarms", systemImage: "alarm", value: RootFeature.Tab.alarms) {
+            Tab("Alarms", image: "IconAppAlarms", value: RootFeature.Tab.alarms) {
                 NavigationStack {
                     AlarmsView(store: store.scope(state: \.alarms, action: \.alarms))
                 }
             }
 
-            Tab("Profile", systemImage: "person.crop.circle", value: RootFeature.Tab.profile) {
+            Tab("Profile", image: "IconAppAccount", value: RootFeature.Tab.profile) {
                 NavigationStack {
-                    HomeView(store: auth, user: user)
-                        .navigationTitle("Profile")
+                    ProfileView(
+                        store: auth,
+                        user: user,
+                        tasks: store.scope(state: \.tasks, action: \.tasks),
+                        onSelectAlarms: { store.send(.tabSelected(.alarms)) }
+                    )
                 }
             }
-
-            Tab("New Alarm", systemImage: "plus", value: RootFeature.Tab.add, role: Self.newAlarmRole) {
-                Color.clear
-            }
         }
-        .tint(.orange)
-        .sheet(isPresented: $store.isAddingAlarm.sending(\.addPresented)) {
-            NewAlarmView(store: store.scope(state: \.newAlarm, action: \.newAlarm))
-        }
-    }
-
-    /// iOS 27 gives the detached button to `.prominent` and keeps `.search` inline;
-    /// iOS 26 detaches `.search`. Only one tab can have the detached button.
-    private static var newAlarmRole: TabRole {
-        #if compiler(>=6.4)
-        if #available(iOS 27, *) {
-            return .prominent
-        }
-        #endif
-        return .search
+        .tint(.brand)
     }
 }
 
