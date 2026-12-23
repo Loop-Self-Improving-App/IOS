@@ -38,7 +38,7 @@ struct NewAlarmView: View {
                 }
             }
             .padding(store.authorizationStatus == .denied ? 0 : Spacing.lg)
-            .navigationTitle(store.authorizationStatus == .denied ? "" : store.alarm.serverID == nil ? "New Alarm" : "Edit Alarm")
+            .navigationTitle(store.authorizationStatus == .denied ? "" : store.isNew ? "New Alarm" : "Edit Alarm")
             .toolbarVisibility(store.authorizationStatus == .denied ? .hidden : .visible, for: .tabBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -23,22 +23,22 @@ struct AlarmsView: View {
                     .tint(.textPrimary)
                 }
             }
-            .task { store.send(.task) }
-            .refreshable { await store.send(.refreshPulled).finish() }
+            .task { store.send(.sync) }
+            .refreshable { await store.send(.sync).finish() }
     }
 
     @ViewBuilder
     private var content: some View {
-        if !store.hasLoaded, let message = store.errorMessage {
+        if store.alarms.isEmpty, !store.saved.isRestored, let message = store.errorMessage {
             ContentUnavailableView {
                 Label("Couldn't load alarms", systemImage: "wifi.exclamationmark")
             } description: {
                 Text(message)
             } actions: {
-                Button("Try Again") { store.send(.retryTapped) }
+                Button("Try Again") { store.send(.sync) }
                     .buttonStyle(.app)
             }
-        } else if !store.hasLoaded {
+        } else if store.alarms.isEmpty, !store.saved.isRestored {
             ProgressView("Loading alarms…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if store.alarms.isEmpty {
@@ -90,7 +90,7 @@ struct AlarmsView: View {
 }
 
 private struct AlarmRow: View {
-    let alarm: ServerAlarm
+    let alarm: Alarm
     let onTap: () -> Void
     @Binding var isOn: Bool
 
@@ -123,16 +123,15 @@ private struct AlarmRow: View {
 }
 
 #Preview {
+    @Shared(.savedAlarms) var saved = SavedAlarms(
+        alarms: [
+            Alarm(hour: 6, minute: 30, repeatDays: [.monday, .tuesday, .wednesday, .thursday, .friday], label: "Work"),
+            Alarm(hour: 9, repeatDays: [.saturday, .sunday], sound: .birds, snoozeEnabled: false),
+        ],
+        isRestored: true
+    )
+
     NavigationStack {
-        AlarmsView(store: Store(initialState: AlarmsFeature.State()) {
-            AlarmsFeature()
-        } withDependencies: {
-            $0[AlarmAPI.self].list = {
-                [
-                    ServerAlarm(id: 1, hour: 6, minute: 30, isRepeating: true, repeatDays: [.monday, .tuesday, .wednesday, .thursday, .friday], label: "Work", sound: .default, snoozeEnabled: true),
-                    ServerAlarm(id: 2, hour: 9, minute: 0, isRepeating: true, repeatDays: [.saturday, .sunday], label: "", sound: .birds, snoozeEnabled: false),
-                ]
-            }
-        }, onAdd: {})
+        AlarmsView(store: Store(initialState: AlarmsFeature.State()) { AlarmsFeature() }, onAdd: {})
     }
 }

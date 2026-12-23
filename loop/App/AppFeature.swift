@@ -125,17 +125,19 @@ struct AppFeature {
     }
 
     private func clearUserState(_ state: inout State) -> Effect<Action> {
-        let alarmCancellations: [Effect<Action>] = state.root.alarms.alarms.map {
+        let alarmCancellations: [Effect<Action>] = state.root.alarms.saved.alarms.map {
             .cancel(id: AlarmsFeature.CancelID.toggle($0.id))
         }
         state.user = nil
         state.userError = nil
         state.onboarding = OnboardingFeature.State()
+        // The next account must not see or upload these alarms.
+        state.root.alarms.$saved.withLock { $0 = SavedAlarms() }
         state.root = RootFeature.State()
         return .merge(
             [
                 .cancel(id: CancelID.userFetch),
-                .cancel(id: AlarmsFeature.CancelID.load),
+                .cancel(id: AlarmsFeature.CancelID.sync),
                 .cancel(id: TasksFeature.CancelID.load),
                 .cancel(id: TasksFeature.CancelID.savePool),
                 .cancel(id: AlarmFeature.CancelID.errorDismissal),

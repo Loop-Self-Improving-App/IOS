@@ -6,15 +6,11 @@ import SwiftUI
 struct AlarmScheduler: Sendable, DependencyKey {
     var authorizationStatus: @Sendable () async -> PermissionStatus
     var requestAuthorization: @Sendable () async -> PermissionStatus
-    var schedule: @Sendable (_ alarm: Alarm, _ replacing: UUID?) async throws -> UUID
+    /// Schedules the alarm under its own ID, replacing the earlier version.
+    var schedule: @Sendable (_ alarm: Alarm) async throws -> Void
     var cancel: @Sendable (_ id: UUID) async throws -> Void
     /// Cancels all AlarmKit alarms on this device.
     var cancelAll: @Sendable () async throws -> Void
-
-    nonisolated static func id(forServerID id: Int) -> UUID {
-        let hex = String(id, radix: 16)
-        return UUID(uuidString: "00000000-0000-4000-8000-" + String(repeating: "0", count: max(0, 12 - hex.count)) + hex)!
-    }
 
     static let liveValue = Self(
         authorizationStatus: {
@@ -23,14 +19,12 @@ struct AlarmScheduler: Sendable, DependencyKey {
         requestAuthorization: {
             (try? await AlarmManager.shared.requestAuthorization()).map(PermissionStatus.init) ?? .denied
         },
-        schedule: { alarm, previousID in
+        schedule: { alarm in
             let manager = AlarmManager.shared
-            if let previousID, try manager.alarms.contains(where: { $0.id == previousID }) {
-                try manager.cancel(id: previousID)
+            if try manager.alarms.contains(where: { $0.id == alarm.id }) {
+                try manager.cancel(id: alarm.id)
             }
-            let id = alarm.serverID.map(AlarmScheduler.id(forServerID:)) ?? UUID()
-            _ = try await manager.schedule(id: id, configuration: configuration(for: alarm))
-            return id
+            _ = try await manager.schedule(id: alarm.id, configuration: configuration(for: alarm))
         },
         cancel: { id in
             let manager = AlarmManager.shared
@@ -63,14 +57,13 @@ struct AlarmScheduler: Sendable, DependencyKey {
 }
 
 private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmConfiguration<LoopAlarmMetadata> {
-    let parts = Calendar.current.dateComponents([.hour, .minute], from: alarm.time)
     let weekdays: [Locale.Weekday] = AlarmWeekday.allCases
         .filter { alarm.repeatDays.contains($0) }
         .map(localeWeekday)
 
     let schedule = AlarmKit.Alarm.Schedule.relative(
         AlarmKit.Alarm.Schedule.Relative(
-            time: AlarmKit.Alarm.Schedule.Relative.Time(hour: parts.hour ?? 0, minute: parts.minute ?? 0),
+            time: AlarmKit.Alarm.Schedule.Relative.Time(hour: alarm.hour, minute: alarm.minute),
             repeats: weekdays.isEmpty ? .never : .weekly(weekdays)
         )
     )

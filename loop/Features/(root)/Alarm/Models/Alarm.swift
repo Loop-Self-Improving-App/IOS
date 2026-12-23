@@ -1,11 +1,12 @@
 import Foundation
 
-nonisolated struct Alarm: Equatable, Codable, Sendable {
-    /// ID on the server. nil until the first successful sync; set → saves replace (PUT).
-    var serverID: Int?
-    /// AlarmKit ID on this device. nil until scheduled.
-    var scheduledID: UUID?
-    var time = Date.now
+/// One alarm. It is saved on the phone, scheduled in AlarmKit under the same ID,
+/// and sent to the server unchanged as the backup.
+nonisolated struct Alarm: Equatable, Codable, Identifiable, Sendable {
+    var id = UUID()
+    /// Wall-clock time, not an instant: 07:30 stays 07:30 in any timezone.
+    var hour = 7
+    var minute = 0
     var repeatDays: Set<AlarmWeekday> = []
     var label = ""
     var sound = AlarmSound.default
@@ -14,25 +15,23 @@ nonisolated struct Alarm: Equatable, Codable, Sendable {
 
     var isRepeating: Bool { !repeatDays.isEmpty }
 
-    func nextOccurrence(after now: Date, calendar: Calendar) -> Date? {
-        var components = calendar.dateComponents([.hour, .minute], from: time)
-        components.second = 0
-        return calendar.nextDate(after: now, matching: components, matchingPolicy: .nextTime)
+    /// The hour and minute as a date, for the clock picker and formatting.
+    var time: Date {
+        get { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now }
+        set {
+            hour = Calendar.current.component(.hour, from: newValue)
+            minute = Calendar.current.component(.minute, from: newValue)
+        }
     }
-}
 
-nonisolated extension Alarm {
-    /// An alarm from the server, ready to edit. Its AlarmKit ID comes from the server ID.
-    init(_ server: ServerAlarm, calendar: Calendar) {
-        self.init(
-            serverID: server.id,
-            scheduledID: AlarmScheduler.id(forServerID: server.id),
-            time: calendar.date(bySettingHour: server.hour, minute: server.minute, second: 0, of: .now) ?? .now,
-            repeatDays: Set(server.repeatDays),
-            label: server.label,
-            sound: server.sound,
-            snoozeEnabled: server.snoozeEnabled,
-            isEnabled: server.isEnabled
-        )
+    var repeatSummary: String {
+        if repeatDays.isEmpty { return "Once" }
+        if repeatDays.count == 7 { return "Every day" }
+        if repeatDays == [.monday, .tuesday, .wednesday, .thursday, .friday] { return "Weekdays" }
+        if repeatDays == [.saturday, .sunday] { return "Weekends" }
+        return AlarmWeekday.allCases
+            .filter { repeatDays.contains($0) }
+            .map { String($0.title.prefix(3)) }
+            .joined(separator: ", ")
     }
 }

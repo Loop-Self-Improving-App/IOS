@@ -26,7 +26,6 @@ struct AppFeatureTests {
         } withDependencies: {
             $0.defaultAppStorage = defaults
             $0[AlarmScheduler.self].cancelAll = {}
-            $0[AlarmAPI.self].disableAll = {}
             dependencies(&$0)
         }
     }
@@ -299,7 +298,7 @@ struct AppFeatureTests {
     func deletingAccountClearsLocalDataEvenIfAlarmCleanupNeedsRetry(cleanupFails: Bool) async throws {
         let draft = OnboardingDraft(
             step: .summary, answers: ["morning-goal": .single("build-routine")],
-            alarm: Alarm(serverID: 8, label: "Wake up"),
+            alarm: Alarm(label: "Wake up"),
             distractingApps: [AppSelection(encodedSelection: Data("selected-apps".utf8))],
             taskIDs: ["get-up"], morningWindowMin: 45
         )
@@ -336,7 +335,8 @@ struct AppFeatureTests {
         state.root.tasks.tasks = [task]
         state.root.tasks.pool = [task]
         state.root.tasks.hasLoaded = true
-        state.root.alarms.alarms = [ServerAlarm(id: 8, hour: 7, minute: 30, isRepeating: false, repeatDays: [], label: "Wake up", sound: .default, snoozeEnabled: true)]
+        state.root.alarms.$saved = Shared(value: SavedAlarms(alarms: [Alarm(label: "Wake up")], needsSync: true, isRestored: true))
+        let savedAlarms = state.root.alarms.$saved
         state.root.editAlarm = .restored(from: draft.alarm)
         let store = makeStore(state) {
             $0[NetworkMonitor.self].updates = { connection.stream }
@@ -345,7 +345,7 @@ struct AppFeatureTests {
             $0[AlarmScheduler.self].cancelAll = {
                 if failCleanup.value { throw URLError(.unknown) }
             }
-            $0[AlarmAPI.self].disableAll = { Issue.record("Deleted accounts must not disable backend alarms") }
+            $0[AlarmAPI.self].sync = { _ in Issue.record("Deleted accounts have no backup") }
             $0[AuthTokenStore.self].delete = {}
         }
         store.exhaustivity = .off
@@ -358,13 +358,13 @@ struct AppFeatureTests {
         #expect(store.state.onboarding.userID == nil)
         #expect(store.state.onboarding.answers.isEmpty)
         #expect(store.state.onboarding.selectedTaskIDs.isEmpty)
-        #expect(store.state.onboarding.alarm.alarm.serverID == nil)
+        #expect(store.state.onboarding.alarm.alarm.label.isEmpty)
         #expect(store.state.onboarding.appBlocking.savedSelection == nil)
         #expect(store.state.onboarding.pendingSync == nil)
         #expect(!store.state.root.tasks.hasLoaded)
         #expect(store.state.root.tasks.tasks.isEmpty)
         #expect(store.state.root.tasks.pool.isEmpty)
-        #expect(store.state.root.alarms.alarms.isEmpty)
+        #expect(savedAlarms.wrappedValue == SavedAlarms())
         #expect(store.state.root.editAlarm == nil)
         #expect(defaults.dictionaryRepresentation().keys.allSatisfy {
             !$0.hasPrefix("user.42.") && !$0.hasPrefix("onboarding.") && !$0.hasPrefix("notifications.")

@@ -32,7 +32,7 @@ struct ProfileRow: View {
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.textTertiary)
+                    .foregroundStyle(.textSecondary)
                     .accessibilityHidden(true)
             }
         }

@@ -16,9 +16,9 @@ struct ProfileView: View {
         List {
             Section {
                 NavigationLink(value: Destination.tasks) {
-                    ProfileRow("Wake-up Tasks", icon: "IconAppTasks")
+                    ProfileRow("Wake-up Tasks", icon: "IconAppTasks", showsChevron: true)
                 }
-                ProfileRow("Locked apps", icon: "IconAppLockedApps", showsChevron: true)
+                ProfileRow("Locked apps", icon: "IconAppLockedApps", color: .textTertiary) // Has no screen yet.
             } header: {
                 Text("Morning")
             }
@@ -31,7 +31,7 @@ struct ProfileView: View {
                 }
                 .disabled(true)
                 NavigationLink(value: Destination.help) {
-                    ProfileRow("Help & support", icon: "IconInfoHelp")
+                    ProfileRow("Help & support", icon: "IconInfoHelp", showsChevron: true)
                 }
             } header: {
                 Text("General")
@@ -40,7 +40,7 @@ struct ProfileView: View {
 
             Section {
                 NavigationLink(value: Destination.account) {
-                    ProfileRow("Account", icon: "IconAppAccount")
+                    ProfileRow("Account", icon: "IconAppAccount", showsChevron: true)
                 }
                 Button {
                     isSignOutPresented = true
@@ -52,6 +52,7 @@ struct ProfileView: View {
             }
             .listRowBackground(Color.surfacePrimary)
         }
+        .navigationLinkIndicatorVisibility(.hidden) // ProfileRow draws its own chevron.
         .profileList("Profile")
         .navigationDestination(for: Destination.self) { destination in
             switch destination {

@@ -100,7 +100,6 @@ struct AuthFeatureTests {
             AuthFeature()
         } withDependencies: {
             $0[AlarmScheduler.self].cancelAll = { steps.withValue { $0.append("alarms") } }
-            $0[AlarmAPI.self].disableAll = { steps.withValue { $0.append("server") } }
             $0[AuthTokenStore.self].delete = {
                 steps.withValue { $0.append("token") }
                 if deleteFails { throw KeychainError.invalidData }
@@ -122,13 +121,12 @@ struct AuthFeatureTests {
             }
             await store.receive(.delegate(.unauthenticated))
         }
-        #expect(steps.value == ["alarms", "server", "token"])
+        #expect(steps.value == ["alarms", "token"])
     }
 
     @Test func alarmCleanupFailureKeepsTheTokenAndCanBeRetried() async {
         let session = AuthSession(token: "saved-token")
         let attempts = LockIsolated(0)
-        let serverUpdates = LockIsolated(0)
         let tokenDeleted = LockIsolated(false)
         let store = TestStore(initialState: AuthFeature.State(session: session)) {
             AuthFeature()
@@ -137,55 +135,69 @@ struct AuthFeatureTests {
                 let attempt = attempts.withValue { $0 += 1; return $0 }
                 if attempt == 1 { throw APIClient.Failure.invalidResponse }
             }
-            $0[AlarmAPI.self].disableAll = { serverUpdates.withValue { $0 += 1 } }
             $0[AuthTokenStore.self].delete = { tokenDeleted.setValue(true) }
         }
 
         await store.send(.logout) { $0.isLoading = true }
         await store.receive(.alarmCleanupFailed) {
             $0.isLoading = false
-            $0.errorMessage = "Could not turn off your alarms. Please try again to finish signing out."
+            $0.errorMessage = "Could not back up or turn off your alarms. Please try again to finish signing out."
         }
         #expect(store.state.session == session)
         #expect(tokenDeleted.value == false)
-        #expect(serverUpdates.value == 0)
 
         await store.send(.logout) { $0.isLoading = true; $0.errorMessage = nil }
         await store.receive(.logoutSucceeded) { $0.session = nil; $0.isLoading = false }
         await store.receive(.delegate(.unauthenticated))
         #expect(attempts.value == 2)
-        #expect(serverUpdates.value == 1)
         #expect(tokenDeleted.value)
     }
 
-    @Test func serverAlarmDisableFailureKeepsTheTokenAndCanBeRetried() async {
-        let session = AuthSession(token: "saved-token")
+    private func stateWithUnsentAlarm() -> AuthFeature.State {
+        var state = AuthFeature.State(session: AuthSession(token: "saved-token"))
+        state.$savedAlarms = Shared(value: SavedAlarms(alarms: [Alarm()], needsSync: true, isRestored: true))
+        return state
+    }
+
+    @Test func signingOutBacksUpUnsentAlarmsFirstAndCanBeRetried() async {
         let attempts = LockIsolated(0)
         let steps = LockIsolated<[String]>([])
-        let store = TestStore(initialState: AuthFeature.State(session: session)) {
+        let store = TestStore(initialState: stateWithUnsentAlarm()) {
             AuthFeature()
         } withDependencies: {
             $0[AlarmScheduler.self].cancelAll = { steps.withValue { $0.append("alarms") } }
-            $0[AlarmAPI.self].disableAll = {
-                steps.withValue { $0.append("server") }
+            $0[AlarmAPI.self].sync = { _ in
+                steps.withValue { $0.append("backup") }
                 let attempt = attempts.withValue { $0 += 1; return $0 }
                 if attempt == 1 { throw APIClient.Failure.httpStatus(500) }
             }
             $0[AuthTokenStore.self].delete = { steps.withValue { $0.append("token") } }
         }
+        store.exhaustivity = .off
 
-        await store.send(.logout) { $0.isLoading = true }
-        await store.receive(.alarmCleanupFailed) {
-            $0.isLoading = false
-            $0.errorMessage = "Could not turn off your alarms. Please try again to finish signing out."
-        }
-        #expect(store.state.session == session)
-        #expect(steps.value == ["alarms", "server"])
+        await store.send(.logout)
+        await store.receive(.alarmCleanupFailed)
+        #expect(store.state.session != nil)
+        #expect(steps.value == ["backup"], "the alarms must keep ringing while still signed in")
 
-        await store.send(.logout) { $0.isLoading = true; $0.errorMessage = nil }
-        await store.receive(.logoutSucceeded) { $0.session = nil; $0.isLoading = false }
+        await store.send(.logout)
         await store.receive(.delegate(.unauthenticated))
-        #expect(steps.value == ["alarms", "server", "alarms", "server", "token"])
+        #expect(steps.value == ["backup", "backup", "alarms", "token"])
+    }
+
+    @Test func anExpiredSessionStillSignsOutWithUnsentAlarms() async {
+        let store = TestStore(initialState: stateWithUnsentAlarm()) {
+            AuthFeature()
+        } withDependencies: {
+            $0[AlarmScheduler.self].cancelAll = {}
+            $0[AlarmAPI.self].sync = { _ in throw APIClient.Failure.unauthorized }
+            $0[AuthTokenStore.self].delete = {}
+        }
+        store.exhaustivity = .off
+
+        await store.send(.logout)
+        await store.receive(.delegate(.unauthenticated))
+        #expect(store.state.session == nil)
     }
 
     @Test func busyStateIgnoresNewOperations() async {
@@ -224,7 +236,6 @@ struct AuthFeatureTests {
         } withDependencies: {
             $0[UserAPI.self].deleteUser = { steps.withValue { $0.append("account") } }
             $0[AlarmScheduler.self].cancelAll = { steps.withValue { $0.append("alarms") } }
-            $0[AlarmAPI.self].disableAll = { Issue.record("Deleted accounts have no server alarms to disable") }
             $0[AuthTokenStore.self].delete = { steps.withValue { $0.append("token") } }
         }
 
@@ -250,7 +261,6 @@ struct AuthFeatureTests {
                 let attempt = cleanups.withValue { $0 += 1; return $0 }
                 if attempt == 1 { throw APIClient.Failure.invalidResponse }
             }
-            $0[AlarmAPI.self].disableAll = { Issue.record("Deletion cleanup retries must remain local") }
             $0[AuthTokenStore.self].delete = {}
         }
 
@@ -258,7 +268,7 @@ struct AuthFeatureTests {
         await store.receive(.accountDeleted) { $0.accountDeletionSucceeded = true }
         await store.receive(.alarmCleanupFailed) {
             $0.isLoading = false
-            $0.errorMessage = "Could not turn off your alarms. Please try again to finish signing out."
+            $0.errorMessage = "Could not back up or turn off your alarms. Please try again to finish signing out."
         }
         await store.send(.deleteAccountTapped) { $0.isLoading = true; $0.errorMessage = nil }
         await store.receive(.logoutSucceeded) {
