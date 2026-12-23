@@ -9,6 +9,7 @@ struct AuthFeature {
         var isLoginPresented = false
         var errorMessage: String?
         var accountDeletionSucceeded = false
+        @Shared(.savedAlarms) var savedAlarms
     }
 
     enum Action: BindableAction, Equatable {
@@ -18,6 +19,7 @@ struct AuthFeature {
         case loginTapped(AuthProviderKind)
         case sessionResolved(AuthSession?)
         case sessionRestoreFailed
+        case sessionExpired
         case authenticationCancelled
         case authenticationFailed
         case logout
@@ -39,7 +41,6 @@ struct AuthFeature {
     @Dependency(AuthTokenStore.self) var authTokenStore
     @Dependency(UserAPI.self) var userAPI
     @Dependency(AlarmScheduler.self) var alarmScheduler
-    @Dependency(AlarmAPI.self) var alarmAPI
 
     var body: some Reducer<State, Action> {
         BindingReducer()
@@ -106,14 +107,26 @@ struct AuthFeature {
                 guard !state.isLoading, state.session != nil else { return .none }
                 state.isLoading = true
                 state.errorMessage = nil
-                return clearSession(accountDeleted: state.accountDeletionSucceeded)
+                return clearSession(state.$savedAlarms, accountDeleted: state.accountDeletionSucceeded)
 
+            case .sessionExpired:
+                guard !state.isLoading, state.session != nil else { return .none }
+                
+                if state.accountDeletionSucceeded { return .send(.logout) }
+                state.isLoading = true
+                return .run { send in
+                    try? await authTokenStore.delete()
+                    await send(.sessionResolved(nil))
+                }
+            
             case .deleteAccountTapped:
                 guard !state.isLoading, state.session != nil else { return .none }
+                
                 state.isLoading = true
                 state.errorMessage = nil
+                
                 // A failed local cleanup can be retried after the server account is gone.
-                if state.accountDeletionSucceeded { return clearSession(accountDeleted: true) }
+                if state.accountDeletionSucceeded { return clearSession(state.$savedAlarms, accountDeleted: true) }
                 return .run { send in
                     do {
                         try await userAPI.deleteUser()
@@ -126,7 +139,7 @@ struct AuthFeature {
 
             case .accountDeleted:
                 state.accountDeletionSucceeded = true
-                return clearSession(accountDeleted: true)
+                return clearSession(state.$savedAlarms, accountDeleted: true)
 
             case .deleteAccountFailed:
                 state.isLoading = false
@@ -142,7 +155,7 @@ struct AuthFeature {
 
             case .alarmCleanupFailed:
                 state.isLoading = false
-                state.errorMessage = "Could not turn off your alarms. Please try again to finish signing out."
+                state.errorMessage = "Could not back up or turn off your alarms. Please try again to finish signing out."
                 return .none
 
             case .logoutFailed:
@@ -153,16 +166,18 @@ struct AuthFeature {
         }
     }
 
-    private func clearSession(accountDeleted: Bool) -> Effect<Action> {
+    private func clearSession(_ savedAlarms: Shared<SavedAlarms>, accountDeleted: Bool) -> Effect<Action> {
         .run { send in
             do {
-                // Device and server alarms must be off before clearing authentication.
-                try await alarmScheduler.cancelAll()
-                
-                if !accountDeleted {
-                    try await alarmAPI.disableAll()
+                // Back up unsent alarm changes while still signed in, then silence this phone.
+                if !accountDeleted, savedAlarms.wrappedValue.needsSync {
+                    do {
+                        try await savedAlarms.sync()
+                    } catch APIClient.Failure.unauthorized {
+                        // An expired session cannot upload anything, and must still sign out.
+                    }
                 }
-                
+                try await alarmScheduler.cancelAll()
             } catch {
                 await send(.alarmCleanupFailed)
                 return

@@ -8,116 +8,113 @@
 import ComposableArchitecture
 import Foundation
 
-/// The Alarms tab: the signed-in user's alarms, loaded from the server.
+/// The Alarms tab: the alarms saved on this phone, backed up to the server now and then.
 @Reducer
 struct AlarmsFeature {
     @ObservableState
     struct State: Equatable {
-        var alarms: [ServerAlarm] = []
-        var isLoading = false
-        var hasLoaded = false
+        @Shared(.savedAlarms) var saved
+        var isSyncing = false
         var errorMessage: String?
+
+        /// Earliest first.
+        var alarms: [Alarm] {
+            saved.alarms.sorted { ($0.hour, $0.minute) < ($1.hour, $1.minute) }
+        }
     }
 
     enum Action: Equatable {
-        case task
-        case refreshPulled
-        case retryTapped
-        case alarmsLoaded([ServerAlarm])
-        case loadFailed(String)
-        case alarmTapped(ServerAlarm)
-        case enabledToggled(id: Int, isOn: Bool)
-        case toggleFailed(id: Int, wasOn: Bool)
-        case deleteSwiped(id: Int)
-        case deleteFailed(ServerAlarm, index: Int)
+        case sync
+        case syncFinished(succeeded: Bool)
+        case alarmTapped(Alarm)
+        case enabledToggled(id: UUID, isOn: Bool)
+        case deleteSwiped(id: UUID)
+        /// The device refused the change; carries the alarm as it was.
+        case changeFailed(Alarm)
         case delegate(Delegate)
 
         enum Delegate: Equatable {
             case unauthorized
-            case edit(ServerAlarm)
+            case edit(Alarm)
         }
     }
 
     nonisolated enum CancelID: Hashable {
-        case load
-        case toggle(Int)
+        case sync
+        case toggle(UUID)
     }
 
     static let loadFailedMessage = "Could not load your alarms. Pull down to try again."
 
-    @Dependency(AlarmAPI.self) var alarmAPI
     @Dependency(AlarmScheduler.self) var alarmScheduler
-    @Dependency(\.calendar) var calendar
 
     var body: some Reducer<State, Action> {
         Reduce { state, action in
             switch action {
-            case .task, .refreshPulled, .retryTapped:
-                return load(&state)
-
-            case let .alarmsLoaded(alarms):
-                state.isLoading = false
-                state.hasLoaded = true
+            case .sync:
+                guard !state.isSyncing else { return .none }
+                state.isSyncing = true
                 state.errorMessage = nil
-                state.alarms = alarms
-                return .none
+                return .run { [saved = state.$saved] send in
+                    do {
+                        try? await saved.turnOffFinishedAlarms()
+                        try await saved.sync()
+                        await send(.syncFinished(succeeded: true))
+                    } catch APIClient.Failure.unauthorized {
+                        await send(.syncFinished(succeeded: false))
+                        await send(.delegate(.unauthorized))
+                    } catch {
+                        await send(.syncFinished(succeeded: false))
+                    }
+                }
+                .cancellable(id: CancelID.sync)
 
-            case let .loadFailed(message):
-                state.isLoading = false
-                state.errorMessage = message
+            case let .syncFinished(succeeded):
+                state.isSyncing = false
+                // A failed upload is retried later; only a failed restore leaves alarms missing.
+                if !succeeded, !state.saved.isRestored { state.errorMessage = Self.loadFailedMessage }
                 return .none
 
             case let .alarmTapped(alarm):
                 return .send(.delegate(.edit(alarm)))
 
             case let .enabledToggled(id, isOn):
-                guard let index = state.alarms.firstIndex(where: { $0.id == id }) else { return .none }
-                state.alarms[index].isEnabled = isOn
+                guard let previous = state.saved.alarms.first(where: { $0.id == id }) else { return .none }
+                var alarm = previous
+                alarm.isEnabled = isOn
                 state.errorMessage = nil
-                let alarm = Alarm(state.alarms[index], calendar: calendar)
-                return .run { [calendar] send in
+                state.$saved.withLock { $0.save(alarm) }
+                return .run { [alarm] send in
                     do {
-                        _ = try await alarmAPI.update(id, AlarmRequest(alarm, calendar: calendar))
                         if isOn {
-                            _ = try await alarmScheduler.schedule(alarm, alarm.scheduledID)
-                        } else if let scheduledID = alarm.scheduledID {
-                            try await alarmScheduler.cancel(scheduledID)
+                            try await alarmScheduler.schedule(alarm)
+                        } else {
+                            try await alarmScheduler.cancel(id)
                         }
-                    } catch APIClient.Failure.unauthorized {
-                        await send(.delegate(.unauthorized))
                     } catch {
-                        await send(.toggleFailed(id: id, wasOn: !isOn))
+                        await send(.changeFailed(previous))
                     }
                 }
                 .cancellable(id: CancelID.toggle(id), cancelInFlight: true)
 
-            case let .toggleFailed(id, wasOn):
-                if let index = state.alarms.firstIndex(where: { $0.id == id }) {
-                    state.alarms[index].isEnabled = wasOn
-                }
-                
-                state.errorMessage = "Could not update the alarm. Please try again."
-                return .none
-
             case let .deleteSwiped(id):
-                guard let index = state.alarms.firstIndex(where: { $0.id == id }) else { return .none }
-                let removed = state.alarms.remove(at: index)
+                guard let previous = state.saved.alarms.first(where: { $0.id == id }) else { return .none }
                 state.errorMessage = nil
-                let scheduledID = Alarm(removed, calendar: calendar).scheduledID
+                state.$saved.withLock {
+                    $0.alarms.removeAll { $0.id == id }
+                    $0.needsSync = true
+                }
                 return .run { send in
                     do {
-                        try await alarmAPI.delete(id)
-                        if let scheduledID { try? await alarmScheduler.cancel(scheduledID) }
-                    } catch APIClient.Failure.unauthorized {
-                        await send(.delegate(.unauthorized))
+                        try await alarmScheduler.cancel(id)
                     } catch {
-                        await send(.deleteFailed(removed, index: index))
+                        await send(.changeFailed(previous))
                     }
                 }
 
-            case let .deleteFailed(alarm, index):
-                state.alarms.insert(alarm, at: min(index, state.alarms.count))
-                state.errorMessage = "Could not delete the alarm. Please try again."
+            case let .changeFailed(previous):
+                state.$saved.withLock { $0.save(previous) }
+                state.errorMessage = "Could not update the alarm. Please try again."
                 return .none
 
             case .delegate:
@@ -125,20 +122,4 @@ struct AlarmsFeature {
             }
         }
     }
-
-    private func load(_ state: inout State) -> Effect<Action> {
-        state.isLoading = true
-        state.errorMessage = nil
-        return .run { send in
-            do {
-                await send(.alarmsLoaded(try await alarmAPI.list()))
-            } catch APIClient.Failure.unauthorized {
-                await send(.delegate(.unauthorized))
-            } catch {
-                await send(.loadFailed(Self.loadFailedMessage))
-            }
-        }
-        .cancellable(id: CancelID.load, cancelInFlight: true)
-    }
 }
-

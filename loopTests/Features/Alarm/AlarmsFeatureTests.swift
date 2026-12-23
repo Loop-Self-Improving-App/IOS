@@ -6,63 +6,119 @@
 //
 
 import ComposableArchitecture
+import Foundation
 import Testing
 @testable import loop
 
 @MainActor
 struct AlarmsFeatureTests {
-    @Test func appearingLoadsTheAlarms() async {
-        let alarm = ServerAlarm(id: 1, hour: 7, minute: 30, isRepeating: true, repeatDays: [.monday], label: "Gym", sound: .birds, snoozeEnabled: true)
-        let store = TestStore(initialState: AlarmsFeature.State()) {
-            AlarmsFeature()
-        } withDependencies: {
-            $0[AlarmAPI.self].list = { [alarm] }
-        }
-
-        await store.send(.task) { $0.isLoading = true }
-        await store.receive(.alarmsLoaded([alarm])) {
-            $0.isLoading = false
-            $0.hasLoaded = true
-            $0.alarms = [alarm]
-        }
+    private func state(_ saved: SavedAlarms) -> AlarmsFeature.State {
+        var state = AlarmsFeature.State()
+        state.$saved = Shared(value: saved)
+        return state
     }
 
-    @Test func aFailedLoadShowsAnErrorAndRetryLoadsAgain() async {
+    @Test func aFailedRestoreShowsAnErrorAndCanBeRetried() async {
         let attempts = LockIsolated(0)
-        let store = TestStore(initialState: AlarmsFeature.State()) {
+        let store = TestStore(initialState: state(SavedAlarms())) {
             AlarmsFeature()
         } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [] }
             $0[AlarmAPI.self].list = {
-                attempts.withValue { $0 += 1 }
-                if attempts.value == 1 { throw APIClient.Failure.httpStatus(500) }
+                let attempt = attempts.withValue { $0 += 1; return $0 }
+                if attempt == 1 { throw APIClient.Failure.httpStatus(500) }
                 return []
             }
         }
+        store.exhaustivity = .off
 
-        await store.send(.task) { $0.isLoading = true }
-        await store.receive(.loadFailed(AlarmsFeature.loadFailedMessage)) {
-            $0.isLoading = false
-            $0.errorMessage = AlarmsFeature.loadFailedMessage
+        await store.send(.sync)
+        await store.receive(.syncFinished(succeeded: false))
+        #expect(store.state.errorMessage == AlarmsFeature.loadFailedMessage)
+
+        await store.send(.sync)
+        await store.receive(.syncFinished(succeeded: true))
+        #expect(store.state.errorMessage == nil)
+        #expect(store.state.saved.isRestored)
+    }
+
+    @Test func aFailedBackupStaysQuietAndIsKeptForLater() async {
+        let alarm = Alarm()
+        let store = TestStore(initialState: state(SavedAlarms(alarms: [alarm], needsSync: true, isRestored: true))) {
+            AlarmsFeature()
+        } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [alarm.id] }
+            $0[AlarmAPI.self].sync = { _ in throw URLError(.notConnectedToInternet) }
         }
-        await store.send(.retryTapped) {
-            $0.isLoading = true
-            $0.errorMessage = nil
+
+        await store.send(.sync) { $0.isSyncing = true }
+        await store.receive(.syncFinished(succeeded: false)) { $0.isSyncing = false }
+        #expect(store.state.saved.needsSync)
+    }
+
+    @Test func aOneTimeAlarmThatRangIsShownAsOff() async {
+        let rang = Alarm(label: "Rang")
+        let waiting = Alarm(label: "Waiting")
+        let repeating = Alarm(repeatDays: [.monday], label: "Repeating")
+        let store = TestStore(initialState: state(SavedAlarms(alarms: [rang, waiting, repeating], isRestored: true))) {
+            AlarmsFeature()
+        } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [waiting.id] }
+            $0[AlarmAPI.self].sync = { _ in }
         }
-        await store.receive(.alarmsLoaded([])) {
-            $0.isLoading = false
-            $0.hasLoaded = true
-        }
+        store.exhaustivity = .off
+
+        await store.send(.sync)
+        await store.receive(.syncFinished(succeeded: true))
+        #expect(store.state.saved.alarms.map(\.isEnabled) == [false, true, true])
     }
 
     @Test func anExpiredSessionSignsOut() async {
-        let store = TestStore(initialState: RootFeature.State()) {
+        var root = RootFeature.State()
+        root.alarms = state(SavedAlarms())
+        let store = TestStore(initialState: root) {
             RootFeature()
         } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [] }
             $0[AlarmAPI.self].list = { throw APIClient.Failure.unauthorized }
         }
+        store.exhaustivity = .off
 
-        await store.send(.alarms(.task)) { $0.alarms.isLoading = true }
+        await store.send(.alarms(.sync))
         await store.receive(.alarms(.delegate(.unauthorized)))
         await store.receive(.delegate(.unauthorized))
+    }
+
+    @Test func switchingAnAlarmOffCancelsItWithoutTheServer() async {
+        let alarm = Alarm()
+        let cancelled = LockIsolated<UUID?>(nil)
+        let store = TestStore(initialState: state(SavedAlarms(alarms: [alarm], isRestored: true))) {
+            AlarmsFeature()
+        } withDependencies: {
+            $0[AlarmScheduler.self].cancel = { cancelled.setValue($0) }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.enabledToggled(id: alarm.id, isOn: false))
+        await store.finish()
+        #expect(store.state.saved.alarms.first?.isEnabled == false)
+        #expect(store.state.saved.needsSync)
+        #expect(cancelled.value == alarm.id)
+    }
+
+    @Test func aFailedDeletionBringsTheAlarmBack() async {
+        let alarm = Alarm()
+        let store = TestStore(initialState: state(SavedAlarms(alarms: [alarm], isRestored: true))) {
+            AlarmsFeature()
+        } withDependencies: {
+            $0[AlarmScheduler.self].cancel = { _ in throw URLError(.unknown) }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.deleteSwiped(id: alarm.id))
+        #expect(store.state.saved.alarms.isEmpty)
+        await store.receive(.changeFailed(alarm))
+        #expect(store.state.saved.alarms == [alarm])
+        #expect(store.state.errorMessage != nil)
     }
 }

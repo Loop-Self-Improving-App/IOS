@@ -10,6 +10,9 @@ struct AlarmFeature {
         var authorizationStatus = PermissionStatus.unknown
         var isSaving = false
         var errorMessage: String?
+        @Shared(.savedAlarms) var saved
+
+        var isNew: Bool { !saved.alarms.contains { $0.id == alarm.id } }
 
         static func restored(from alarm: Alarm?) -> Self {
             Self(alarm: alarm ?? Alarm(), hasInitializedTime: alarm != nil)
@@ -24,8 +27,7 @@ struct AlarmFeature {
         case authorizationResponse(PermissionStatus)
         case saveTapped
         case permissionSkipped
-        case synced(serverID: Int)
-        case saveSucceeded(UUID?)
+        case saveSucceeded
         case saveFailed(String)
         case errorDismissed
         case delegate(Delegate)
@@ -39,10 +41,8 @@ struct AlarmFeature {
     nonisolated enum CancelID { case errorDismissal }
 
     @Dependency(AlarmScheduler.self) var alarmScheduler
-    @Dependency(AlarmAPI.self) var alarmAPI
     @Dependency(\.continuousClock) var clock
     @Dependency(\.date.now) var now
-    @Dependency(\.calendar) var calendar
 
     var body: some Reducer<State, Action> {
         BindingReducer()
@@ -92,14 +92,11 @@ struct AlarmFeature {
                     return .none
                 }
 
-            case let .synced(serverID):
-                state.alarm.serverID = serverID
-                return .none
-
-            case let .saveSucceeded(id):
+            case .saveSucceeded:
                 state.isSaving = false
                 state.errorMessage = nil
-                state.alarm.scheduledID = id
+                let alarm = state.alarm
+                state.$saved.withLock { $0.save(alarm) }
                 return .send(.delegate(.saved))
 
             case let .saveFailed(message):
@@ -120,32 +117,27 @@ struct AlarmFeature {
         state.errorMessage = nil
         return .merge(
             .cancel(id: CancelID.errorDismissal),
-            .run { [alarm = state.alarm, calendar] send in
+            .run { [alarm = state.alarm, saved = state.$saved] send in
                 do {
-                    let payload = AlarmRequest(alarm, calendar: calendar)
-                    let serverID: Int
-                    if let id = alarm.serverID {
-                        do {
-                            serverID = try await alarmAPI.update(id, payload).id
-                        } catch APIClient.Failure.httpStatus(404) {
-                            serverID = try await alarmAPI.create(payload).id
-                        }
+                    if alarm.isEnabled {
+                        try await alarmScheduler.schedule(alarm)
                     } else {
-                        serverID = try await alarmAPI.create(payload).id
+                        try await alarmScheduler.cancel(alarm.id)
                     }
-                    // Kept right away: if scheduling fails below, a retry replaces
-                    // this alarm instead of creating a second one on the server.
-                    await send(.synced(serverID: serverID))
-
-                    var synced = alarm
-                    synced.serverID = serverID
-                    if synced.isEnabled {
-                        await send(.saveSucceeded(try await alarmScheduler.schedule(synced, alarm.scheduledID)))
-                    } else {
-                        if let scheduledID = alarm.scheduledID { try await alarmScheduler.cancel(scheduledID) }
-                        await send(.saveSucceeded(nil))
-                    }
+                    await send(.saveSucceeded)
                 } catch {
+                    // Scheduling cancels the old alarm first, so put it back.
+                    if alarm.isEnabled,
+                       var previous = saved.wrappedValue.alarms.first(where: { $0.id == alarm.id }),
+                       previous.isEnabled {
+                        do {
+                            try await alarmScheduler.schedule(previous)
+                        } catch {
+                            // Show it as off rather than pretend that it will ring.
+                            previous.isEnabled = false
+                            saved.withLock { $0.save(previous) }
+                        }
+                    }
                     await send(.saveFailed(error.localizedDescription))
                 }
             }

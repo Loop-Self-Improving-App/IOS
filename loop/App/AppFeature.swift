@@ -35,9 +35,13 @@ struct AppFeature {
         case onboarding(OnboardingFeature.Action)
     }
     
+    /// The last signed-in user, so the app opens without a connection. Saved once onboarding is done.
+    static let savedUserKey = "saved-user"
+    
     nonisolated enum CancelID { case userFetch }
     
     @Dependency(UserAPI.self) var userAPI
+    @Dependency(AlarmScheduler.self) var alarmScheduler
     @Dependency(\.defaultAppStorage) var defaults
     
     var body: some Reducer<State, Action> {
@@ -51,23 +55,44 @@ struct AppFeature {
                 return .send(.auth(.task))
                 
             case .auth(.delegate(.authenticated)), .retryUserFetch:
-                guard state.auth.session != nil else { return .send(.auth(.logout)) }
+                guard state.auth.session != nil else {
+                    return .send(.auth(.logout))
+                }
+                
                 state.route = .loadingUser
                 state.user = nil
                 state.userError = nil
-                return .run { send in
-                    do {
-                        await send(.userFetched(try await userAPI.fetchUser()))
-                    } catch APIClient.Failure.unauthorized {
-                        await send(.userUnauthorized)
-                    } catch {
-                        await send(.userFetchFailed)
+                
+                let savedUser = defaults.data(forKey: Self.savedUserKey)
+                    .flatMap { try? JSONDecoder().decode(User.self, from: $0) }
+                // Open with the saved user right away; the fetch below refreshes it.
+                let openSavedUser: Effect<Action> = savedUser.map {
+                    .send(.userFetched(UserResponse(user: $0, requiresOnboarding: false)))
+                } ?? .none
+                
+                return .merge(
+                    openSavedUser,
+                    .run { send in
+                        do {
+                            await send(.userFetched(try await userAPI.fetchUser()))
+                        } catch APIClient.Failure.unauthorized {
+                            await send(.userUnauthorized)
+                        } catch {
+                            await send(.userFetchFailed)
+                        }
                     }
-                }
-                .cancellable(id: CancelID.userFetch, cancelInFlight: true)
+                    .cancellable(id: CancelID.userFetch, cancelInFlight: true)
+                )
                 
             case let .userFetched(response):
+                if state.route == .root {
+                    state.user = response.user
+                    saveUser(response.user)
+                    return .none
+                }
+                
                 guard state.route == .loadingUser else { return .none }
+                
                 state.user = response.user
                 state.onboarding = .restored(
                     from: defaults,
@@ -76,30 +101,54 @@ struct AppFeature {
                     morningWindowMin: response.user.morningWindowMin
                 )
                 state.route = state.onboarding.isCompleted ? .root : .onboarding
-                return .send(.onboarding(.task))
+                if state.route == .root { saveUser(response.user) }
+                
+                let userID = response.user.id
+                let previousAlarms = state.root.alarms.$saved.withLock { saved -> [Alarm] in
+                    let isOtherUser = saved.userID != nil && saved.userID != userID
+                    let previous = isOtherUser ? saved.alarms : []
+                    if isOtherUser { saved = SavedAlarms() }
+                    saved.userID = userID
+                    return previous
+                }
+                
+                return .merge(
+                    .send(.onboarding(.task)),
+                    .run { _ in
+                        for alarm in previousAlarms { try? await alarmScheduler.cancel(alarm.id) }
+                    }
+                )
                 
             case .userFetchFailed:
-                guard state.route == .loadingUser else { return .none }
+                guard state.route == .loadingUser else {
+                    return .none
+                }
+                
                 state.userError = "Could not load your account. Please retry."
+                
                 return .none
                 
             case .userUnauthorized:
-                guard state.route == .loadingUser else { return .none }
-                return .send(.auth(.logout))
+                return .send(.auth(.sessionExpired))
 
             case .auth(.accountDeleted):
                 let userPrefix = (state.user?.id ?? state.onboarding.userID).map { "user.\($0)." }
+                
                 for key in defaults.dictionaryRepresentation().keys {
                     if key.hasPrefix("notifications.") || userPrefix.map({ key.hasPrefix($0) }) == true {
                         defaults.removeObject(forKey: key)
                     }
                 }
-                // Remove drafts from versions that saved onboarding before account scoping.
+                
                 for key in [OnboardingFeature.draftKey, OnboardingFeature.completedKey,
                             OnboardingFeature.pendingSyncKey, OnboardingFeature.poolSyncedKey] {
                     defaults.removeObject(forKey: key)
                 }
-                return clearUserState(&state)
+                
+                return clearUserState(&state, removesAlarms: true)
+                
+            case .auth(.logoutSucceeded):
+                return clearUserState(&state, removesAlarms: true)
                 
             case .auth(.delegate(.unauthenticated)):
                 state.route = .auth
@@ -107,16 +156,20 @@ struct AppFeature {
                 
             case .onboarding(.syncSucceeded(.complete)):
                 guard state.route == .root,
-                      state.root.tasks.hasLoaded || state.root.tasks.isLoading else { return .none }
+                      state.root.tasks.hasLoaded || state.root.tasks.isLoading else {
+                    return .none
+                }
+                
                 return .send(.root(.tasks(.refreshPulled)))
 
             case .onboarding(.delegate(.completed)):
                 state.route = .root
+                saveUser(state.user)
                 return .none
                 
                 
-            case .root(.delegate(.unauthorized)):
-                return .send(.auth(.logout))
+            case .root(.delegate(.unauthorized)), .onboarding(.delegate(.unauthorized)):
+                return .send(.auth(.sessionExpired))
                 
             case .auth, .onboarding, .root:
                 return .none
@@ -124,18 +177,27 @@ struct AppFeature {
         }
     }
 
-    private func clearUserState(_ state: inout State) -> Effect<Action> {
-        let alarmCancellations: [Effect<Action>] = state.root.alarms.alarms.map {
+    private func saveUser(_ user: User?) {
+        defaults.set(try? JSONEncoder().encode(user), forKey: Self.savedUserKey)
+    }
+
+    private func clearUserState(_ state: inout State, removesAlarms: Bool = false) -> Effect<Action> {
+        let alarmCancellations: [Effect<Action>] = state.root.alarms.saved.alarms.map {
             .cancel(id: AlarmsFeature.CancelID.toggle($0.id))
         }
+        
+        defaults.removeObject(forKey: Self.savedUserKey)
         state.user = nil
         state.userError = nil
         state.onboarding = OnboardingFeature.State()
+        // An expired session keeps the alarms, so they still ring.
+        if removesAlarms { state.root.alarms.$saved.withLock { $0 = SavedAlarms() } }
         state.root = RootFeature.State()
+        
         return .merge(
             [
                 .cancel(id: CancelID.userFetch),
-                .cancel(id: AlarmsFeature.CancelID.load),
+                .cancel(id: AlarmsFeature.CancelID.sync),
                 .cancel(id: TasksFeature.CancelID.load),
                 .cancel(id: TasksFeature.CancelID.savePool),
                 .cancel(id: AlarmFeature.CancelID.errorDismissal),

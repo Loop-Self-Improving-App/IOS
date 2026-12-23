@@ -38,8 +38,6 @@ struct RootFeature {
         }
     }
 
-    @Dependency(\.calendar) var calendar
-
     var body: some Reducer<State, Action> {
         Scope(state: \.alarms, action: \.alarms) { AlarmsFeature() }
         Scope(state: \.tasks, action: \.tasks) { TasksFeature() }
@@ -55,14 +53,10 @@ struct RootFeature {
                 return .none
 
             case let .alarms(.delegate(.edit(alarm))):
-                state.editAlarm = AlarmFeature.State(alarm: Alarm(alarm, calendar: calendar), hasInitializedTime: true)
+                state.editAlarm = AlarmFeature.State(alarm: alarm, hasInitializedTime: true)
                 return .none
 
-            case .editAlarm(.presented(.delegate(.saved))):
-                state.editAlarm = nil
-                return .send(.alarms(.refreshPulled))
-
-            case .editAlarm(.presented(.delegate(.skipped))):
+            case .editAlarm(.presented(.delegate(.saved))), .editAlarm(.presented(.delegate(.skipped))):
                 state.editAlarm = nil
                 return .none
 

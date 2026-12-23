@@ -9,11 +9,11 @@ import SwiftUI
 
 struct RootView: View {
     @Bindable var store: StoreOf<RootFeature>
+    
     let auth: StoreOf<AuthFeature>
     let user: User?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pose = TabIconPose()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $store.selectedTab.sending(\.tabSelected)) {
@@ -25,7 +25,7 @@ struct RootView: View {
                 }
                 .tint(.controlTint)
             } label: {
-                tabLabel("Alarms", icon: "IconAppAlarms", tab: .alarms)
+                Label("Alarms", image: "IconAppAlarms")
             }
 
             Tab(value: RootFeature.Tab.profile) {
@@ -38,35 +38,17 @@ struct RootView: View {
                 }
                 .tint(.controlTint)
             } label: {
-                tabLabel("Profile", icon: "IconAppAccount", tab: .profile)
+                Label("Profile", image: "IconAppAccount")
             }
         }
-        // Restarts, and cancels the running one, each time another tab is picked.
-        .task(id: store.selectedTab) { await animateIcon(of: store.selectedTab) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .inactive { store.send(.alarms(.sync)) }
+        }
         .sheet(item: $store.scope(state: \.editAlarm, action: \.editAlarm)) { store in
             NewAlarmView(store: store)
                 .tint(.controlTint)
         }
         .tint(.controlTint)
-    }
-
-    private func tabLabel(_ title: LocalizedStringKey, icon: String, tab: RootFeature.Tab) -> some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(uiImage: (store.selectedTab == tab ? pose : TabIconPose()).image(icon))
-        }
-    }
-
-    private func animateIcon(of tab: RootFeature.Tab) async {
-        pose = TabIconPose()
-        guard !reduceMotion else { return }
-        for target in tab == .alarms ? TabIconPose.ring : TabIconPose.bounce {
-            for frame in pose.frames(to: target) {
-                guard (try? await Task.sleep(for: .milliseconds(16))) != nil else { return }
-                pose = frame
-            }
-        }
     }
 }
 

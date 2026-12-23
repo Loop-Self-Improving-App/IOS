@@ -7,13 +7,11 @@
 
 import ComposableArchitecture
 
-/// The alarm endpoints of the Loop API (`/alarms`). Scheduling on the device is AlarmScheduler's job.
+/// The alarm backup in the Loop API (`/alarms`). Scheduling on the device is AlarmScheduler's job.
 struct AlarmAPI: Sendable {
-    var list: @Sendable () async throws -> [ServerAlarm]
-    var create: @Sendable (AlarmRequest) async throws -> ServerAlarm
-    var update: @Sendable (_ id: Int, AlarmRequest) async throws -> ServerAlarm
-    var delete: @Sendable (_ id: Int) async throws -> Void
-    var disableAll: @Sendable () async throws -> Void
+    var list: @Sendable () async throws -> [Alarm]
+    /// Replaces the whole backup with these alarms.
+    var sync: @Sendable ([Alarm]) async throws -> Void
 }
 
 extension AlarmAPI: DependencyKey {
@@ -22,29 +20,14 @@ extension AlarmAPI: DependencyKey {
             @Dependency(APIClient.self) var api
             return try await api.get("alarms")
         },
-        create: { payload in
+        sync: { alarms in
             @Dependency(APIClient.self) var api
-            return try await api.post("alarms", body: payload)
-        },
-        update: { id, payload in
-            @Dependency(APIClient.self) var api
-            return try await api.put("alarms/\(id)", body: payload)
-        },
-        delete: { id in
-            @Dependency(APIClient.self) var api
-            try await api.delete("alarms/\(id)")
-        },
-        disableAll: {
-            @Dependency(APIClient.self) var api
-            try await api.post("alarms/disable-all")
+            let _: [Alarm] = try await api.put("alarms", body: ["alarms": alarms])
         }
     )
 
     static let testValue = Self(
         list: unimplemented("AlarmAPI.list"),
-        create: unimplemented("AlarmAPI.create"),
-        update: unimplemented("AlarmAPI.update"),
-        delete: unimplemented("AlarmAPI.delete"),
-        disableAll: unimplemented("AlarmAPI.disableAll")
+        sync: unimplemented("AlarmAPI.sync")
     )
 }
