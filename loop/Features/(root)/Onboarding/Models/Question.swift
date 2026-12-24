@@ -1,14 +1,11 @@
 import Foundation
 
-/// The onboarding questionnaire. Wording follows validated sleep research where it exists
-/// (MCTQ for sleep timing); see docs/onboarding-questions.md. Kept to five so it stays quick.
 nonisolated struct Question: Identifiable, Equatable, Codable, Sendable {
     let id: String
     let heading: String
     let subHeading: String
     let body: QuestionBody
 
-    /// The workday wake-up time, which also becomes the alarm's starting time.
     static let wakeTimeID = "workday-wake-time"
 
     static let all: [Question] = [

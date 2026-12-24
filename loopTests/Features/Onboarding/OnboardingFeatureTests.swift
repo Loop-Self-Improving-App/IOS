@@ -178,7 +178,7 @@ struct OnboardingFeatureTests {
         }
         await store.send(.nextTapped) {
             $0.step = .tasks
-            $0.morningWindowMin = 30
+            $0.morningWindowMin = .thirty
         }
         await store.send(.nextTapped) // No task picked yet.
         await store.send(.taskToggled("walk")) { $0.selectedTaskIDs = ["walk"] }
@@ -208,8 +208,8 @@ struct OnboardingFeatureTests {
             $0.questionIndex = 1
             $0.pendingSync = .update
         }
-        await store.send(.timeAnswerSelected(Date(timeIntervalSince1970: 0))) {
-            $0.answers["workday-wake-time"] = .time(Date(timeIntervalSince1970: 0))
+        await store.send(.timeAnswerSelected(hour: 6, minute: 30)) {
+            $0.answers["workday-wake-time"] = .time(hour: 6, minute: 30)
         }
         let restored = OnboardingFeature.State.restored(from: defaults)
         #expect(restored.questionIndex == 1)
@@ -225,14 +225,14 @@ struct OnboardingFeatureTests {
     }
 
     @Test func theAlarmStartsAtTheWorkdayWakeUpTime() async {
-        let wakeUp = Date(timeIntervalSince1970: 1_800_000_000)
         var state = OnboardingFeature.State(questionIndex: Question.all.count - 1, isConnected: false)
-        state.answers[Question.wakeTimeID] = .time(wakeUp)
+        state.answers[Question.wakeTimeID] = .time(hour: 6, minute: 30)
         let store = makeStore(state)
 
         await store.send(.nextTapped) {
             $0.step = .alarm
-            $0.alarm.alarm.time = wakeUp
+            $0.alarm.alarm.hour = 6
+            $0.alarm.alarm.minute = 30
             $0.alarm.hasInitializedTime = true
             $0.pendingSync = .update
         }
@@ -262,7 +262,7 @@ struct OnboardingFeatureTests {
         var original = OnboardingFeature.State(step: .apps)
         original.questionIndex = 3
         original.answers["morning-goal"] = .single("build-routine")
-        original.answers["workday-wake-time"] = .time(Date(timeIntervalSince1970: 1_800_000_000))
+        original.answers["workday-wake-time"] = .time(hour: 6, minute: 30)
         original.selectedTaskIDs = ["walk", "mental"]
         original.alarm.alarm.label = "Morning"
         original.alarm.isSaving = true

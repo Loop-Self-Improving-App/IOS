@@ -117,7 +117,7 @@ struct AlarmFeature {
         state.errorMessage = nil
         return .merge(
             .cancel(id: CancelID.errorDismissal),
-            .run { [alarm = state.alarm] send in
+            .run { [alarm = state.alarm, saved = state.$saved] send in
                 do {
                     if alarm.isEnabled {
                         try await alarmScheduler.schedule(alarm)
@@ -126,6 +126,18 @@ struct AlarmFeature {
                     }
                     await send(.saveSucceeded)
                 } catch {
+                    // Scheduling cancels the old alarm first, so put it back.
+                    if alarm.isEnabled,
+                       var previous = saved.wrappedValue.alarms.first(where: { $0.id == alarm.id }),
+                       previous.isEnabled {
+                        do {
+                            try await alarmScheduler.schedule(previous)
+                        } catch {
+                            // Show it as off rather than pretend that it will ring.
+                            previous.isEnabled = false
+                            saved.withLock { $0.save(previous) }
+                        }
+                    }
                     await send(.saveFailed(error.localizedDescription))
                 }
             }

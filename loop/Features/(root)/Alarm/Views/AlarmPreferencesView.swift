@@ -1,17 +1,12 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// Sound, repeat and snooze behind one round button.
+/// Repeat and snooze behind one round button.
 struct AlarmPreferencesView: View {
     @Bindable var store: StoreOf<AlarmFeature>
 
     var body: some View {
         Menu {
-            Picker("Sound", selection: $store.alarm.sound) {
-                ForEach(AlarmSound.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.menu)
-
             Menu {
                 ForEach(AlarmWeekday.allCases) { day in
                     Toggle(day.title, isOn: repeats(on: day))

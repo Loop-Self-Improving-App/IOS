@@ -23,6 +23,7 @@ struct AlarmsFeatureTests {
         let store = TestStore(initialState: state(SavedAlarms())) {
             AlarmsFeature()
         } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [] }
             $0[AlarmAPI.self].list = {
                 let attempt = attempts.withValue { $0 += 1; return $0 }
                 if attempt == 1 { throw APIClient.Failure.httpStatus(500) }
@@ -42,9 +43,11 @@ struct AlarmsFeatureTests {
     }
 
     @Test func aFailedBackupStaysQuietAndIsKeptForLater() async {
-        let store = TestStore(initialState: state(SavedAlarms(alarms: [Alarm()], needsSync: true, isRestored: true))) {
+        let alarm = Alarm()
+        let store = TestStore(initialState: state(SavedAlarms(alarms: [alarm], needsSync: true, isRestored: true))) {
             AlarmsFeature()
         } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [alarm.id] }
             $0[AlarmAPI.self].sync = { _ in throw URLError(.notConnectedToInternet) }
         }
 
@@ -53,12 +56,30 @@ struct AlarmsFeatureTests {
         #expect(store.state.saved.needsSync)
     }
 
+    @Test func aOneTimeAlarmThatRangIsShownAsOff() async {
+        let rang = Alarm(label: "Rang")
+        let waiting = Alarm(label: "Waiting")
+        let repeating = Alarm(repeatDays: [.monday], label: "Repeating")
+        let store = TestStore(initialState: state(SavedAlarms(alarms: [rang, waiting, repeating], isRestored: true))) {
+            AlarmsFeature()
+        } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [waiting.id] }
+            $0[AlarmAPI.self].sync = { _ in }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.sync)
+        await store.receive(.syncFinished(succeeded: true))
+        #expect(store.state.saved.alarms.map(\.isEnabled) == [false, true, true])
+    }
+
     @Test func anExpiredSessionSignsOut() async {
         var root = RootFeature.State()
         root.alarms = state(SavedAlarms())
         let store = TestStore(initialState: root) {
             RootFeature()
         } withDependencies: {
+            $0[AlarmScheduler.self].scheduledIDs = { [] }
             $0[AlarmAPI.self].list = { throw APIClient.Failure.unauthorized }
         }
         store.exhaustivity = .off

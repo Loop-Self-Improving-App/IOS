@@ -6,6 +6,8 @@ import SwiftUI
 struct AlarmScheduler: Sendable, DependencyKey {
     var authorizationStatus: @Sendable () async -> PermissionStatus
     var requestAuthorization: @Sendable () async -> PermissionStatus
+    /// The alarms AlarmKit still has. It deletes a one-time alarm once it has rung.
+    var scheduledIDs: @Sendable () async throws -> Set<UUID>
     /// Schedules the alarm under its own ID, replacing the earlier version.
     var schedule: @Sendable (_ alarm: Alarm) async throws -> Void
     var cancel: @Sendable (_ id: UUID) async throws -> Void
@@ -18,6 +20,9 @@ struct AlarmScheduler: Sendable, DependencyKey {
         },
         requestAuthorization: {
             (try? await AlarmManager.shared.requestAuthorization()).map(PermissionStatus.init) ?? .denied
+        },
+        scheduledIDs: {
+            Set(try AlarmManager.shared.alarms.map(\.id))
         },
         schedule: { alarm in
             let manager = AlarmManager.shared
@@ -50,6 +55,7 @@ struct AlarmScheduler: Sendable, DependencyKey {
     static let testValue = Self(
         authorizationStatus: unimplemented("AlarmScheduler.authorizationStatus", placeholder: .unknown),
         requestAuthorization: unimplemented("AlarmScheduler.requestAuthorization", placeholder: .denied),
+        scheduledIDs: unimplemented("AlarmScheduler.scheduledIDs"),
         schedule: unimplemented("AlarmScheduler.schedule"),
         cancel: unimplemented("AlarmScheduler.cancel"),
         cancelAll: unimplemented("AlarmScheduler.cancelAll")
@@ -84,19 +90,18 @@ private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmCo
     }
     
 
-    let sound: AlertConfiguration.AlertSound = alarm.sound == .default
-        ? .default
-        : .named("\(alarm.sound.rawValue).caf")
-
     return AlarmManager.AlarmConfiguration<LoopAlarmMetadata>(
         countdownDuration: countdown,
         schedule: schedule,
         attributes: AlarmAttributes(
-            presentation: AlarmPresentation(alert: alert),
+            presentation: AlarmPresentation(
+                alert: alert,
+                countdown: alarm.snoozeEnabled ? AlarmPresentation.Countdown(title: title) : nil
+            ),
             metadata: LoopAlarmMetadata(),
             tintColor: Color("LoopSemantic-Accent-Default")
         ),
-        sound: sound
+        sound: .default
     )
 }
 

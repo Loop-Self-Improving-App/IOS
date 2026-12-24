@@ -44,7 +44,6 @@ struct AppView: View {
         .tint(.controlTint)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.onboarding(.syncPending)) }
-            if phase != .inactive, store.route == .root { store.send(.root(.alarms(.sync))) }
         }
     }
 
@@ -54,7 +53,7 @@ struct AppView: View {
                 Text(message)
                 Button("Retry") { store.send(.retryUserFetch) }
                     .buttonStyle(.app)
-                Button("Clear token and sign in again") { store.send(.auth(.logout)) }
+                Button("Sign in again") { store.send(.auth(.sessionExpired)) }
                     .buttonStyle(.app(.secondary))
                 if store.auth.isLoading {
                     ProgressView("Clearing saved token…")

@@ -57,6 +57,7 @@ struct AlarmsFeature {
                 state.errorMessage = nil
                 return .run { [saved = state.$saved] send in
                     do {
+                        try? await saved.turnOffFinishedAlarms()
                         try await saved.sync()
                         await send(.syncFinished(succeeded: true))
                     } catch APIClient.Failure.unauthorized {

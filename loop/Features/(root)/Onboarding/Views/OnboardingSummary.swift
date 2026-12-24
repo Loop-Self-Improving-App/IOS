@@ -16,7 +16,7 @@ struct OnboardingSummary: View {
             VStack(spacing: Spacing.sm) {
                 row("Alarm", icon: "IconAppAlarms", value: store.alarm.alarm.time.formatted(date: .omitted, time: .shortened), step: .alarm)
                 row("Locked apps", icon: "IconAppLockedApps", value: "\(lockedCount)", step: .apps)
-                row("Locked for", icon: "IconInfoTime", value: "\(store.morningWindowMin ?? 30) min", step: .morningWindow)
+                row("Locked for", icon: "IconInfoTime", value: "\((store.morningWindowMin ?? .thirty).rawValue) min", step: .morningWindow)
                 row("Wake-up tasks", icon: "IconAppTasks", value: "\(store.selectedTaskIDs.count)", step: .tasks)
             }
         }

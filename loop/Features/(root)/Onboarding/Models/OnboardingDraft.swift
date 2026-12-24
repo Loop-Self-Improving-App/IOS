@@ -7,5 +7,5 @@ nonisolated struct OnboardingDraft: Equatable, Codable, Sendable {
     var alarm: Alarm?
     var distractingApps: [AppSelection] = []
     var taskIDs: Set<String> = []
-    var morningWindowMin: Int?
+    var morningWindowMin: MorningLockDuration?
 }
