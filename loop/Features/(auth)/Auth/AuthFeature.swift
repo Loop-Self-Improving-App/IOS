@@ -19,6 +19,7 @@ struct AuthFeature {
         case loginTapped(AuthProviderKind)
         case sessionResolved(AuthSession?)
         case sessionRestoreFailed
+        case sessionExpired
         case authenticationCancelled
         case authenticationFailed
         case logout
@@ -108,10 +109,22 @@ struct AuthFeature {
                 state.errorMessage = nil
                 return clearSession(state.$savedAlarms, accountDeleted: state.accountDeletionSucceeded)
 
+            case .sessionExpired:
+                guard !state.isLoading, state.session != nil else { return .none }
+                
+                if state.accountDeletionSucceeded { return .send(.logout) }
+                state.isLoading = true
+                return .run { send in
+                    try? await authTokenStore.delete()
+                    await send(.sessionResolved(nil))
+                }
+            
             case .deleteAccountTapped:
                 guard !state.isLoading, state.session != nil else { return .none }
+                
                 state.isLoading = true
                 state.errorMessage = nil
+                
                 // A failed local cleanup can be retried after the server account is gone.
                 if state.accountDeletionSucceeded { return clearSession(state.$savedAlarms, accountDeleted: true) }
                 return .run { send in

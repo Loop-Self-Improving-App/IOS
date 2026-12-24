@@ -41,7 +41,7 @@ struct OnboardingFeature {
         var answers: [String: QuestionAnswer] = [:]
 
         // Morning app lock
-        var morningWindowMin: Int?
+        var morningWindowMin: MorningLockDuration?
 
         // Wake-up tasks
         var selectedTaskIDs: Set<String> = []
@@ -66,86 +66,12 @@ struct OnboardingFeature {
 
         var question: Question { Question.all[questionIndex] }
 
-        /// The position in the flow: one page per question, then alarm, apps, morning lock, tasks and summary.
+        /// The position in the flow: one page per question, then one per remaining step.
         var currentStep: Int {
-            switch step {
-            case .questions: questionIndex
-            case .alarm: Question.all.count
-            case .apps: Question.all.count + 1
-            case .morningWindow: Question.all.count + 2
-            case .tasks: Question.all.count + 3
-            case .summary: Question.all.count + 4
-            }
+            step == .questions ? questionIndex : Question.all.count - 1 + step.index
         }
 
-        static var stepCount: Int { Question.all.count + 4 }
-
-        // Draft persistence
-
-        var draft: OnboardingDraft {
-            OnboardingDraft(
-                step: step,
-                questionIndex: questionIndex,
-                answers: answers,
-                alarm: alarm.alarm,
-                distractingApps: appBlocking.savedSelection.map { [$0] } ?? [],
-                taskIDs: selectedTaskIDs,
-                morningWindowMin: morningWindowMin
-            )
-        }
-
-        func storageKey(_ key: String) -> String {
-            userID.map { "user.\($0).\(key)" } ?? key
-        }
-
-        /// Restores a user's saved draft. A flow completed on this device stays completed
-        /// while its completion is still waiting to reach the server.
-        static func restored(from defaults: UserDefaults, userID: Int? = nil, isCompleted: Bool? = nil, morningWindowMin: Int? = nil) -> Self {
-            var state = Self(userID: userID)
-            state.morningWindowMin = morningWindowMin.flatMap { MorningLockDuration(rawValue: $0)?.rawValue }
-            state.pendingSync = defaults.string(forKey: state.storageKey(pendingSyncKey)).flatMap(SyncOperation.init)
-            let completedLocally = defaults.bool(forKey: state.storageKey(completedKey))
-            state.isCompleted = (isCompleted ?? completedLocally) || (completedLocally && state.pendingSync == .complete)
-
-            guard !state.isCompleted || state.pendingSync != nil,
-                  let data = defaults.data(forKey: state.storageKey(draftKey))
-                    else { return state }
-
-            do {
-                let draft = try JSONDecoder().decode(OnboardingDraft.self, from: data)
-                
-                state.step = draft.step
-                state.questionIndex = min(max(draft.questionIndex, 0), Question.all.count - 1)
-                state.answers = draft.answers
-                state.selectedTaskIDs = draft.taskIDs
-                if let minutes = draft.morningWindowMin, MorningLockDuration(rawValue: minutes) != nil {
-                    state.morningWindowMin = minutes
-                }
-                // Older drafts can already be past the newly introduced required step.
-                if state.morningWindowMin == nil && (state.step == .tasks || state.step == .summary) {
-                    state.step = .morningWindow
-                    state.isCompleted = false
-                    if state.pendingSync == .complete {
-                        state.pendingSync = .update
-                        defaults.set(SyncOperation.update.rawValue, forKey: state.storageKey(pendingSyncKey))
-                        defaults.set(false, forKey: state.storageKey(completedKey))
-                    }
-                }
-                if state.pendingSync == .complete && state.selectedTaskIDs.isEmpty {
-                    state.isCompleted = false
-                    state.step = state.morningWindowMin == nil ? .morningWindow : .tasks
-                    state.pendingSync = .update
-                    defaults.set(SyncOperation.update.rawValue, forKey: state.storageKey(pendingSyncKey))
-                    defaults.set(false, forKey: state.storageKey(completedKey))
-                }
-                state.alarm = .restored(from: draft.alarm)
-                state.appBlocking = .restored(from: draft.distractingApps.first)
-                
-            } catch {
-                state.persistenceErrorMessage = "Could not restore your setup. Please start again."
-            }
-            return state
-        }
+        static var stepCount: Int { Question.all.count - 1 + OnboardingStep.summary.index }
     }
 
     // MARK: - Actions
@@ -156,16 +82,16 @@ struct OnboardingFeature {
 
         // Questions
         case singleAnswerSelected(String)
-        case timeAnswerSelected(Date)
+        case timeAnswerSelected(hour: Int, minute: Int)
 
         // Morning app lock
-        case morningWindowSelected(Int)
+        case morningWindowSelected(MorningLockDuration)
 
         // Wake-up tasks
         case tasksRequested
         case tasksLoaded([ServerTask])
         case tasksFailed(String)
-        case taskToggled(WakeUpTask.ID)
+        case taskToggled(String)
 
         // Child features
         case alarm(AlarmFeature.Action)
@@ -184,13 +110,14 @@ struct OnboardingFeature {
         case poolSelectionSaved
         case syncSucceeded(SyncOperation)
         case syncFailed
-        case authenticationRequired
 
         // Parent communication
         case delegate(Delegate)
 
         enum Delegate: Equatable {
             case completed
+            /// The login expired: the app asks to sign in again.
+            case unauthorized
         }
     }
 
@@ -248,15 +175,15 @@ struct OnboardingFeature {
             state.answers[state.question.id] = .single(option)
             return .none
 
-        case let .timeAnswerSelected(date):
-            state.answers[state.question.id] = .time(date)
+        case let .timeAnswerSelected(hour, minute):
+            state.answers[state.question.id] = .time(hour: hour, minute: minute)
             return .none
 
         // Morning app lock
 
-        case let .morningWindowSelected(minutes):
-            guard !state.isCompleted, MorningLockDuration(rawValue: minutes) != nil else { return .none }
-            state.morningWindowMin = minutes
+        case let .morningWindowSelected(duration):
+            guard !state.isCompleted else { return .none }
+            state.morningWindowMin = duration
             return .none
 
         // Wake-up tasks
@@ -289,13 +216,13 @@ struct OnboardingFeature {
         case .alarm(.delegate(.saved)), .alarm(.delegate(.skipped)):
             guard !state.isCompleted else { return .none }
             state.isNavigatingBack = false
-            state.step = .apps
+            state.step = OnboardingStep.alarm.next
             return .none
 
         case .appBlocking(.delegate(.skipped)):
             guard !state.isCompleted else { return .none }
             state.isNavigatingBack = false
-            state.step = .morningWindow
+            state.step = OnboardingStep.apps.next
             return .none
 
         // Navigation
@@ -306,41 +233,37 @@ struct OnboardingFeature {
             switch state.step {
             case .questions where state.questionIndex < Question.all.count - 1:
                 state.questionIndex += 1
+                return .none
             case .questions:
                 // Start the alarm at the workday wake-up time, unless the alarm was already set.
-                if !state.alarm.hasInitializedTime, case let .time(date) = state.answers[Question.wakeTimeID] {
-                    state.alarm.alarm.time = date
+                if !state.alarm.hasInitializedTime, case let .time(hour, minute) = state.answers[Question.wakeTimeID] {
+                    state.alarm.alarm.hour = hour
+                    state.alarm.alarm.minute = minute
                     state.alarm.hasInitializedTime = true
                 }
-                state.step = .alarm
             case .alarm:
                 return .send(.alarm(.saveTapped))
             case .apps:
                 guard state.appBlocking.authorizationStatus == .authorized,
                       state.appBlocking.errorMessage == nil else { return .none }
-                state.step = .morningWindow
             case .morningWindow:
                 // Continuing confirms the dial's initial 30-minute choice too.
-                if state.morningWindowMin == nil { state.morningWindowMin = MorningLockDuration.thirty.rawValue }
-                state.step = .tasks
+                if state.morningWindowMin == nil { state.morningWindowMin = .thirty }
             case .tasks:
                 guard !state.selectedTaskIDs.isEmpty else { return .none }
-                state.step = .summary
             case .summary:
-                break
+                return .none
             }
+            state.step = state.step.next
             return .none
 
         case .backTapped:
             guard canNavigate, state.currentStep > 0 else { return .none }
             state.isNavigatingBack = true
-            switch state.step {
-            case .questions: state.questionIndex -= 1
-            case .alarm: state.step = .questions
-            case .apps: state.step = .alarm
-            case .morningWindow: state.step = .apps
-            case .tasks: state.step = .morningWindow
-            case .summary: state.step = .tasks
+            if state.step == .questions {
+                state.questionIndex -= 1
+            } else {
+                state.step = state.step.previous
             }
             return .none
 
@@ -352,7 +275,7 @@ struct OnboardingFeature {
 
         case .finishTapped:
             guard canNavigate, state.step == .summary else { return .none }
-            guard let minutes = state.morningWindowMin, MorningLockDuration(rawValue: minutes) != nil else {
+            guard state.morningWindowMin != nil else {
                 state.step = .morningWindow
                 return .none
             }
@@ -396,10 +319,6 @@ struct OnboardingFeature {
             }
             .cancellable(id: CancelID.retry, cancelInFlight: true)
 
-        case .authenticationRequired:
-            // An invalid token is not a connectivity failure: keep the draft, but don't retry or log out.
-            return .none
-
         // Unhandled child and delegate actions
 
         case .alarm, .appBlocking, .delegate:
@@ -423,79 +342,5 @@ struct OnboardingFeature {
             }
         }
         .cancellable(id: CancelID.tasks, cancelInFlight: true)
-    }
-
-    // MARK: - Local persistence
-
-    private func saveDraft(_ state: inout State) -> Bool {
-        do {
-            defaults.set(try JSONEncoder().encode(state.draft), forKey: state.storageKey(Self.draftKey))
-            state.persistenceErrorMessage = nil
-            return true
-        } catch {
-            state.persistenceErrorMessage = "Could not save your progress: \(error.localizedDescription)"
-            return false
-        }
-    }
-
-    // MARK: - Backend synchronization
-
-    private func queueSync(_ operation: SyncOperation, _ state: inout State) -> Effect<Action> {
-        if state.pendingSync != .complete {
-            state.pendingSync = operation
-        }
-        defaults.set(state.pendingSync?.rawValue, forKey: state.storageKey(Self.pendingSyncKey))
-        return sync(&state)
-    }
-
-    /// Uploads the latest draft. A newer upload cancels the one in flight, so the response
-    /// that arrives always describes the current draft.
-    private func sync(_ state: inout State) -> Effect<Action> {
-        guard state.isConnected, let operation = state.pendingSync else {
-            return .cancel(id: CancelID.sync)
-        }
-        let body = OnboardingRequest(answers: state.answers, currentStep: state.currentStep)
-        let minutes = state.morningWindowMin
-        let selectedSlugs = state.selectedTaskIDs
-        let cachedCatalogue = state.tasks
-        let poolWasSaved = defaults.bool(forKey: state.storageKey(Self.poolSyncedKey))
-        return .merge(
-            .cancel(id: CancelID.retry),
-            .run { send in
-                do {
-                    if operation == .complete {
-                        guard let minutes, MorningLockDuration(rawValue: minutes) != nil else {
-                            await send(.syncFailed)
-                            return
-                        }
-                        _ = try await userAPI.updateUser(UpdateUserRequest(morningWindowMin: minutes))
-                        try Task.checkCancellation()
-                        if !poolWasSaved {
-                            var catalogue = cachedCatalogue
-                            if !selectedSlugs.isSubset(of: Set(catalogue.map(\.slug))) {
-                                catalogue = try await tasksAPI.list()
-                            }
-                            let selected = catalogue.filter { selectedSlugs.contains($0.slug) }
-                            guard !selected.isEmpty, Set(selected.map(\.slug)) == selectedSlugs else {
-                                throw APIClient.Failure.invalidResponse
-                            }
-                            _ = try await tasksAPI.updatePool(UpdateTaskPoolRequest(taskIds: selected.map(\.id).sorted()))
-                            // Once saved, completion retries must not overwrite later pool edits.
-                            await send(.poolSelectionSaved)
-                        }
-                        try Task.checkCancellation()
-                    }
-                    try await onboardingAPI.save(operation, body)
-                    await send(.syncSucceeded(operation))
-                } catch is CancellationError {
-                    return
-                } catch APIClient.Failure.unauthorized {
-                    await send(.authenticationRequired)
-                } catch {
-                    await send(.syncFailed)
-                }
-            }
-                .cancellable(id: CancelID.sync, cancelInFlight: true)
-        )
     }
 }

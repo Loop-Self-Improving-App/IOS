@@ -30,5 +30,7 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Loop connects to your development server on the local network.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 </dict>
 </plist>

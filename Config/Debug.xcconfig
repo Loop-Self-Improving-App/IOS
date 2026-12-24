@@ -4,10 +4,6 @@ APP_ENV = development
 // both must be on the same Wi-Fi. A raw IP like 192.168.x.x breaks whenever the network changes.
 API_BASE_URL = http:/$()/localhost:8080/api/v1
 API_BASE_URL[sdk=iphoneos*] = http:/$()/Korab-Cic.local:8080/api/v1
-AUTH_TOKEN = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTgxNDgzMzgsInVzZXJfaWQiOjF9.T2mZLDgzbiEbpbFzVfPqG_6I4YKecmimv1pTIT0ZN_s
+AUTH_TOKEN = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE4MDA3Mzg5NzUsInVzZXJfaWQiOjF9.Q3OPHByphjCH9V3sKBsO7ACfcUyzYNPTBBQXNtKjp9I
 
 ASSET_BASE_URL = https:/$()/d1371r4rqc76a6.cloudfront.net
-
-
-
-

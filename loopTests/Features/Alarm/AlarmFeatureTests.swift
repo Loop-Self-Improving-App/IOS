@@ -81,6 +81,30 @@ struct AlarmFeatureTests {
         await store.receive(.errorDismissed) { $0.errorMessage = nil }
     }
 
+    @Test func aFailedEditPutsTheOldAlarmBack() async {
+        let old = Alarm(label: "Old")
+        var state = AlarmFeature.State(alarm: old, hasInitializedTime: true, authorizationStatus: .authorized)
+        state.$saved = Shared(value: SavedAlarms(alarms: [old]))
+        state.alarm.label = "New"
+        let scheduled = LockIsolated<Alarm?>(nil)
+        let store = TestStore(initialState: state) {
+            AlarmFeature()
+        } withDependencies: {
+            $0.continuousClock = ImmediateClock()
+            $0[AlarmScheduler.self].schedule = { alarm in
+                if alarm.label == "New" { throw URLError(.unknown) }
+                scheduled.setValue(alarm)
+            }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.saveTapped)
+        await store.receive(\.saveFailed)
+        await store.finish()
+        #expect(scheduled.value == old)
+        #expect(store.state.saved.alarms == [old])
+    }
+
     @Test func savingWithoutPermissionAsksFirstThenSchedules() async {
         let clock = TestClock()
         let state = AlarmFeature.State(hasInitializedTime: true)

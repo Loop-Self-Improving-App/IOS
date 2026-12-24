@@ -8,6 +8,8 @@ nonisolated struct SavedAlarms: Equatable, Codable, Sendable {
     var needsSync = false
     /// True once the backup was loaded after signing in.
     var isRestored = false
+    /// The user these alarms belong to.
+    var userID: Int?
 
     mutating func save(_ alarm: Alarm) {
         if let index = alarms.firstIndex(where: { $0.id == alarm.id }) {
@@ -26,6 +28,19 @@ nonisolated extension SharedKey where Self == FileStorageKey<SavedAlarms>.Defaul
 }
 
 extension Shared where Value == SavedAlarms {
+    /// Shows one-time alarms that already rang as off.
+    func turnOffFinishedAlarms() async throws {
+        @Dependency(AlarmScheduler.self) var alarmScheduler
+
+        let scheduledIDs = try await alarmScheduler.scheduledIDs()
+        withLock { saved in
+            for var alarm in saved.alarms where alarm.isEnabled && !alarm.isRepeating && !scheduledIDs.contains(alarm.id) {
+                alarm.isEnabled = false
+                saved.save(alarm)
+            }
+        }
+    }
+
     /// Uploads the alarms if they changed. The first sync after signing in loads the
     /// backup first, so an empty phone never overwrites it.
     func sync() async throws {

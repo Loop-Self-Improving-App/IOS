@@ -138,8 +138,11 @@ struct OnboardingView: View {
         case .morningWindow:
             ClockWheel(
                 value: Binding(
-                    get: { store.morningWindowMin ?? MorningLockDuration.thirty.rawValue },
-                    set: { store.send(.morningWindowSelected($0)) }
+                    get: { (store.morningWindowMin ?? .thirty).rawValue },
+                    set: { minutes in
+                        guard let duration = MorningLockDuration(rawValue: minutes) else { return }
+                        store.send(.morningWindowSelected(duration))
+                    }
                 ),
                 values: MorningLockDuration.allCases.map(\.rawValue),
                 label: "App lock duration",

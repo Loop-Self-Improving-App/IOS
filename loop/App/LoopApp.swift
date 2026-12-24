@@ -44,7 +44,6 @@ struct AppView: View {
         .tint(.controlTint)
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.onboarding(.syncPending)) }
-            if phase != .inactive, store.route == .root { store.send(.root(.alarms(.sync))) }
         }
     }
 
