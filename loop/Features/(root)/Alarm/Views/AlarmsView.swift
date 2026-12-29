@@ -63,6 +63,8 @@ struct AlarmsView: View {
                     Text(message)
                         .font(.footnote)
                         .foregroundStyle(.danger)
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
                 }
                 ForEach(store.alarms) { alarm in
                     AlarmRow(
@@ -73,7 +75,11 @@ struct AlarmsView: View {
                             set: { store.send(.enabledToggled(id: alarm.id, isOn: $0)) }
                         )
                     )
-                    .listRowInsets(.vertical, Spacing.md)
+                    .listRowInsets(
+                        EdgeInsets(top: 0, leading: Spacing.lg, bottom: 0, trailing: Spacing.lg)
+                    )
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
                             store.send(.deleteSwiped(id: alarm.id))
@@ -85,40 +91,11 @@ struct AlarmsView: View {
                 }
             }
             .listStyle(.plain)
+            .listRowSpacing(Spacing.md)
+            .contentMargins(.top, Spacing.sm, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .background(.backgroundPrimary)
         }
-    }
-}
-
-private struct AlarmRow: View {
-    let alarm: Alarm
-    let onTap: () -> Void
-    @Binding var isOn: Bool
-
-    var body: some View {
-        HStack {
-            Button(action: onTap) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(alarm.time, format: .dateTime.hour().minute())
-                        .font(.system(size: 50, weight: .light))
-                    Text(subtitle)
-                        .font(.headline)
-                        .fontWeight(.regular)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(alarm.isEnabled ? Color.textPrimary : .textSecondary)
-
-            Toggle("Enabled", isOn: $isOn)
-                .labelsHidden()
-                .tint(.controlSwitchOn)
-        }
-    }
-
-    private var subtitle: String {
-        let label = alarm.label.isEmpty ? "Alarm" : alarm.label
-        return alarm.repeatDays.isEmpty ? label : "\(label), \(alarm.repeatSummary.lowercased())"
     }
 }
 

@@ -1,8 +1,11 @@
 import SwiftUI
 
 /// A permission prompt: an illustrated phone mock-up above a title, description and two actions.
+/// It fills the screen itself, so only the text and the illustration differ between prompts.
 struct PermissionScreen<Illustration: View>: View {
+    /// At most about 18 characters, so it stays on one line on every iPhone.
     let title: String
+    /// At most about 60 characters, so it fits the two lines kept free for it.
     let description: String
     let primaryTitle: String
     let secondaryTitle: String
@@ -19,16 +22,20 @@ struct PermissionScreen<Illustration: View>: View {
         VStack(spacing: 0) {
             if !reduceMotion && !dynamicTypeSize.isAccessibilitySize {
                 PhoneMockup { illustration }
-                    .frame(maxWidth: 200)
+                    // Sized by the screen, not the space left, so it is the same on every prompt.
+                    .containerRelativeFrame(.horizontal) { width, _ in min(200, width / 2) }
                     .accessibilityHidden(true)
             }
 
             VStack(spacing: Spacing.lg) {
                 Text(title)
                     .font(.title.bold())
-                Text(description)
-                    .font(.callout)
-                    .foregroundStyle(.textSecondary)
+                ZStack(alignment: .top) {
+                    Text(" \n ").hidden() // Always two lines tall, so the phone keeps its size.
+                    BalancedLines { Text(description) }
+                }
+                .font(.callout)
+                .foregroundStyle(.textSecondary)
                 Button(primaryTitle, action: primaryAction)
                     .buttonStyle(.app)
                     .disabled(!isPrimaryEnabled)
@@ -47,6 +54,7 @@ struct PermissionScreen<Illustration: View>: View {
                     .ignoresSafeArea()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 }
 

@@ -40,12 +40,11 @@ struct NewAlarmView: View {
                 }
             }
             .padding(store.authorizationStatus == .denied ? 0 : Spacing.lg)
-            .navigationTitle(
-                store.authorizationStatus == .denied ? "" : store.isNew ? "New Alarm" : "Edit Alarm"
-            )
+            .navigationTitle(store.isNew ? "New Alarm" : "Edit Alarm")
+            // The permission screen has its own way out: Skip for Now.
             .toolbarVisibility(
                 store.authorizationStatus == .denied ? .hidden : .visible,
-                for: .tabBar
+                for: .navigationBar
             )
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
