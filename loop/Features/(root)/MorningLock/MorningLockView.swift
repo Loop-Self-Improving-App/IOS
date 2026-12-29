@@ -28,27 +28,40 @@ struct MorningLockView: View {
 
 
     var body: some View {
-        PermissionScreen(
-            title: title,
-            description: store.errorMessage
-                ?? "Finish \(taskName) to unlock them, or wait until \(endTime).",
-            primaryTitle: "Start task",
-            secondaryTitle: "Emergency unlock",
-            isPrimaryEnabled: false, // Turned on once wake-up tasks exist (KAN-82).
-            secondaryColor: .danger,
-            primaryAction: {},
-            secondaryAction: { isUnlockPresented = true }
-        ) {
-            LockCountdown(startedAt: store.startedAt ?? .now, endsAt: endsAt)
+        Group {
+            if let task = store.scope(state: \.activeTask, action: \.activeTask) {
+                MorningTaskView(store: task, errorMessage: store.errorMessage) {
+                    isUnlockPresented = true
+                }
+            } else {
+                lockScreen
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .background(.backgroundPrimary)
         .alert("Unlock your apps?", isPresented: $isUnlockPresented) {
             Button("Unlock", role: .destructive) { store.send(.emergencyUnlockTapped) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This ends your morning lock without finishing your task.")
         }
+    }
+
+    private var lockScreen: some View {
+        PermissionScreen(
+            title: title,
+            description: store.errorMessage
+                ?? "Finish \(taskName) to unlock them, or wait until \(endTime).",
+            primaryTitle: "Start task",
+            secondaryTitle: "Emergency unlock",
+            // Only the timer works for now. Steps, squats and puzzles come later.
+            isPrimaryEnabled: store.tasks.today?.verificationType == "timer",
+            secondaryColor: .danger,
+            primaryAction: { store.send(.startTaskTapped) },
+            secondaryAction: { isUnlockPresented = true }
+        ) {
+            LockCountdown(startedAt: store.startedAt ?? .now, endsAt: endsAt)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .background(.backgroundPrimary)
     }
 }
 

@@ -18,6 +18,7 @@ struct MorningLockFeature {
         
         var isUnlocking = false
         var errorMessage: String?
+        var activeTask: MorningTaskFeature.State?
     }
     
     enum Action: Equatable {
@@ -28,6 +29,9 @@ struct MorningLockFeature {
         
         case unlocked
         case unlockFailed
+
+        case startTaskTapped
+        case activeTask(MorningTaskFeature.Action)
     }
     
     @Dependency(AppBlockingClient.self) var appBlockingClient
@@ -63,7 +67,7 @@ struct MorningLockFeature {
                 state.errorMessage = "Could not lock your apps."
                 return .none
                 
-            case .emergencyUnlockTapped:
+            case .emergencyUnlockTapped, .activeTask(.finished):
                 guard state.endsAt != nil, !state.isUnlocking else { return .none }
                 
                 state.isUnlocking = true
@@ -81,13 +85,23 @@ struct MorningLockFeature {
             case .unlocked:
                 state.isUnlocking = false
                 state.$endsAt.withLock { $0 = nil }
+                state.activeTask = nil
                 return .none
                 
             case .unlockFailed:
                 state.isUnlocking = false
                 state.errorMessage = "Could not unlock your apps. Please try again."
                 return .none
+                
+            case .startTaskTapped:
+                guard let task = state.tasks.today else { return .none }
+                state.activeTask = MorningTaskFeature.State(task: task)
+                return .none
+                
+            case .activeTask:
+                return .none
             }
         }
+        .ifLet(\.activeTask, action: \.activeTask) { MorningTaskFeature() }
     }
 }

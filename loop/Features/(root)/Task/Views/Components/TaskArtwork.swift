@@ -8,6 +8,7 @@ struct TaskArtwork: View {
         case "step_count": "figure.walk"
         case "squat_count": "figure.strengthtraining.functional"
         case "puzzle_count": "brain.head.profile"
+        case "timer": "figure.flexibility"
         default: "sun.max.fill"
         }
     }
