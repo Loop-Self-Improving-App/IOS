@@ -18,7 +18,8 @@ struct ProfileView: View {
                 NavigationLink(value: Destination.tasks) {
                     ProfileRow("Wake-up Tasks", icon: "IconAppTasks", showsChevron: true)
                 }
-                ProfileRow("Locked apps", icon: "IconAppLockedApps", color: .textTertiary) // Has no screen yet.
+                ProfileRow("Locked apps", icon: "IconAppLockedApps",
+                           color: .textTertiary) // Has no screen yet.
             } header: {
                 Text("Morning")
             }

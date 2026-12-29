@@ -4,13 +4,15 @@ import SwiftUI
 @main
 struct LoopApp: App {
     @Dependency(\.context) private var context
-    
+
     var body: some Scene {
         WindowGroup {
             if context == .test {
                 Color.clear
             } else {
-                AppView(store: Store(initialState: AppFeature.State()) { AppFeature() })
+                AppView(
+                    store: Store(initialState: AppFeature.State()) { AppFeature() }
+                )
             }
         }
     }
@@ -31,20 +33,41 @@ struct AppView: View {
             case .loadingUser:
                 loadingUser
             case .onboarding:
-                OnboardingView(store: store.scope(state: \.onboarding, action: \.onboarding))
+                OnboardingView(
+                    store: store
+                        .scope(state: \.onboarding, action: \.onboarding)
+                )
             case .root:
                 RootView(
                     store: store.scope(state: \.root, action: \.root),
                     auth: store.scope(state: \.auth, action: \.auth),
-                    user: store.user
+                    user: store.user,
+                    onTestLock: testLock
                 )
             }
         }
         .foregroundStyle(.textPrimary)
         .tint(.controlTint)
+        .overlay {
+            if store.morningLock.endsAt != nil {
+                MorningLockView(
+                    store: store
+                        .scope(state: \.morningLock, action: \.morningLock)
+                )
+                .foregroundStyle(.textPrimary)
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.onboarding(.syncPending)) }
         }
+    }
+
+    /// Debug only: starts the lock by hand until the alarm does it (KAN-83).
+    private func testLock() {
+        let selection = store.onboarding.appBlocking.savedSelection
+            ?? AppSelection(encodedSelection: Data())
+        let duration = store.onboarding.morningWindowMin ?? .thirty
+        store.send(.morningLock(.lock(selection, duration)))
     }
 
     private var loadingUser: some View {

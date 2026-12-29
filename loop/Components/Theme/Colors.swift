@@ -1,9 +1,9 @@
 import SwiftUI
 
-// Color values follow the light and dark modes in Figma:
-// https://www.figma.com/design/SsCRvyffQHCLfzo4nB5rfF/Loop?node-id=456-2619
-// Palette colors stay fixed; semantic assets resolve automatically for the current appearance.
-// Existing Neutral asset names correspond to Figma Gray shades.
+/// Color values follow the light and dark modes in Figma:
+/// https://www.figma.com/design/SsCRvyffQHCLfzo4nB5rfF/Loop?node-id=456-2619
+/// Palette colors stay fixed; semantic assets resolve automatically for the current appearance.
+/// Existing Neutral asset names correspond to Figma Gray shades.
 extension ShapeStyle where Self == Color {
     static var brand: Color { Color("LoopSemantic-Accent-Default") }
     /// Icons, selections and progress.

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Loop's Liquid Glass capsule button. Use as `.buttonStyle(.app)` or `.buttonStyle(.app(.secondary))`.
+/// Loop's Liquid Glass capsule button. Use as `.buttonStyle(.app)` or
+/// `.buttonStyle(.app(.secondary))`.
 struct AppButtonStyle: ButtonStyle {
     enum Variant { case primary, secondary, ghost }
     enum Size { case regular, icon, largeIcon }

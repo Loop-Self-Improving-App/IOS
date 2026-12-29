@@ -1,5 +1,5 @@
 //
-//  AlarmsFEATURE.swift
+//  AlarmsFeature.swift
 //  loop
 //
 //  Created by Aleksander Ivanov on 09/12/2026.
@@ -72,14 +72,16 @@ struct AlarmsFeature {
             case let .syncFinished(succeeded):
                 state.isSyncing = false
                 // A failed upload is retried later; only a failed restore leaves alarms missing.
-                if !succeeded, !state.saved.isRestored { state.errorMessage = Self.loadFailedMessage }
+                if !succeeded,
+                   !state.saved.isRestored { state.errorMessage = Self.loadFailedMessage }
                 return .none
 
             case let .alarmTapped(alarm):
                 return .send(.delegate(.edit(alarm)))
 
             case let .enabledToggled(id, isOn):
-                guard let previous = state.saved.alarms.first(where: { $0.id == id }) else { return .none }
+                guard let previous = state.saved.alarms.first(where: { $0.id == id })
+                else { return .none }
                 var alarm = previous
                 alarm.isEnabled = isOn
                 state.errorMessage = nil
@@ -98,7 +100,8 @@ struct AlarmsFeature {
                 .cancellable(id: CancelID.toggle(id), cancelInFlight: true)
 
             case let .deleteSwiped(id):
-                guard let previous = state.saved.alarms.first(where: { $0.id == id }) else { return .none }
+                guard let previous = state.saved.alarms.first(where: { $0.id == id })
+                else { return .none }
                 state.errorMessage = nil
                 state.$saved.withLock {
                     $0.alarms.removeAll { $0.id == id }

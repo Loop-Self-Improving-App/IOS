@@ -7,6 +7,7 @@ struct PermissionScreen<Illustration: View>: View {
     let primaryTitle: String
     let secondaryTitle: String
     var isPrimaryEnabled = true
+    var secondaryColor: Color?
     let primaryAction: () -> Void
     let secondaryAction: () -> Void
     @ViewBuilder let illustration: Illustration
@@ -32,7 +33,7 @@ struct PermissionScreen<Illustration: View>: View {
                     .buttonStyle(.app)
                     .disabled(!isPrimaryEnabled)
                 Button(secondaryTitle, action: secondaryAction)
-                    .buttonStyle(.app(.ghost))
+                    .buttonStyle(.app(.ghost, foreground: secondaryColor))
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -87,7 +88,10 @@ private struct PhoneMockup<Content: View>: View {
                 .frame(width: 402, height: 874)
             }
             .visualEffect { content, proxy in
-                content.scaleEffect(min(proxy.size.width / 402, proxy.size.height / 874), anchor: .top)
+                content.scaleEffect(
+                    min(proxy.size.width / 402, proxy.size.height / 874),
+                    anchor: .top
+                )
             }
             .aspectRatio(402 / 874, contentMode: .fit)
     }

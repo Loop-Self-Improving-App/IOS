@@ -38,7 +38,10 @@ struct ConfirmationSheet: View {
 
             VStack(spacing: Spacing.sm) {
                 Button(actionTitle, action: action)
-                    .buttonStyle(.app(tint: .buttonDestructiveFill, foreground: .buttonDestructiveLabel))
+                    .buttonStyle(.app(
+                        tint: .buttonDestructiveFill,
+                        foreground: .buttonDestructiveLabel
+                    ))
                     .disabled(isDisabled)
 
                 Button("Cancel") { dismiss() }

@@ -9,9 +9,10 @@ import SwiftUI
 
 struct RootView: View {
     @Bindable var store: StoreOf<RootFeature>
-    
+
     let auth: StoreOf<AuthFeature>
     let user: User?
+    var onTestLock: () -> Void = {}
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -40,6 +41,18 @@ struct RootView: View {
             } label: {
                 Label("Profile", image: "IconAppAccount")
             }
+
+            #if DEBUG
+            // Starts the lock, then goes back to Alarms so it can be tapped again.
+            Tab(value: RootFeature.Tab.testLock) {
+                Color.clear.onAppear {
+                    onTestLock()
+                    store.send(.tabSelected(.alarms))
+                }
+            } label: {
+                Label("Test lock", image: "IconAppLockedApps")
+            }
+            #endif
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .inactive { store.send(.alarms(.sync)) }

@@ -38,8 +38,7 @@ struct NotificationPreferencesRow: View {
                 await refreshStatus()
             }
         }
-        .alert("Notifications", isPresented: $isShowingError) {
-        } message: {
+        .alert("Notifications", isPresented: $isShowingError) {} message: {
             Text(errorMessage)
         }
     }
@@ -69,7 +68,8 @@ struct NotificationPreferencesRow: View {
         } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
             openURL(url) { accepted in
                 if !accepted {
-                    errorMessage = "Couldn’t open Settings. You can manage notifications in your phone’s Settings app."
+                    errorMessage =
+                        "Couldn’t open Settings. You can manage notifications in your phone’s Settings app."
                     isShowingError = true
                 }
             }

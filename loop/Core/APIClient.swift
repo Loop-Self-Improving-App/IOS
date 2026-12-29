@@ -23,9 +23,13 @@ struct APIClient: Sendable {
         Self(send: { endpoint in
             @Dependency(AuthTokenStore.self) var authTokenStore
 
-            guard let token = try await authTokenStore.load(), !token.isEmpty else { throw Failure.unauthorized }
+            guard let token = try await authTokenStore.load(), !token.isEmpty else {
+                throw Failure.unauthorized
+            }
 
-            guard baseURL.host != nil, baseURL.scheme == "https" || (allowsHTTP && baseURL.scheme == "http") else {
+            guard baseURL.host != nil,
+                  baseURL.scheme == "https" || (allowsHTTP && baseURL.scheme == "http")
+            else {
                 throw URLError(.badURL)
             }
 
@@ -45,7 +49,9 @@ struct APIClient: Sendable {
             guard let response = response as? HTTPURLResponse else { throw Failure.invalidResponse }
 
             if response.statusCode == 401 { throw Failure.unauthorized }
-            guard response.statusCode == endpoint.expectedStatus else { throw Failure.httpStatus(response.statusCode) }
+            guard response.statusCode == endpoint.expectedStatus else {
+                throw Failure.httpStatus(response.statusCode)
+            }
             return data
         })
     }
@@ -62,7 +68,11 @@ extension APIClient: DependencyKey {
 /// One request to the backend, relative to the base URL (`.../api/v1`).
 nonisolated struct APIRequest: Equatable, Sendable {
     enum Method: String, Sendable {
-        case get = "GET", post = "POST", put = "PUT", patch = "PATCH", delete = "DELETE"
+        case get = "GET"
+        case post = "POST"
+        case put = "PUT"
+        case patch = "PATCH"
+        case delete = "DELETE"
     }
 
     var method: Method
@@ -78,29 +88,72 @@ nonisolated struct APIRequest: Equatable, Sendable {
 /// Bodyless POST commands and PATCH/DELETE → 204 without a body.
 /// Settings PATCH endpoints use the typed overload for a 200 response with data.
 nonisolated extension APIClient {
-    func get<Value: Decodable & Sendable>(_ path: String, as _: Value.Type = Value.self) async throws -> Value {
-        try unwrap(try await send(APIRequest(method: .get, path: path, expectedStatus: 200)))
+    func get<Value: Decodable & Sendable>(
+        _ path: String,
+        as _: Value.Type = Value.self
+    ) async throws
+        -> Value
+    {
+        try unwrap(await send(APIRequest(method: .get, path: path, expectedStatus: 200)))
     }
 
-    func post<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type = Value.self) async throws -> Value {
-        try unwrap(try await send(APIRequest(method: .post, path: path, body: JSONEncoder().encode(body), expectedStatus: 201)))
+    func post<Value: Decodable & Sendable>(
+        _ path: String, body: some Encodable, as _: Value.Type = Value.self
+    ) async throws -> Value {
+        try unwrap(
+            await send(
+                APIRequest(
+                    method: .post,
+                    path: path,
+                    body: JSONEncoder().encode(body),
+                    expectedStatus: 201
+                )
+            )
+        )
     }
 
     func post(_ path: String) async throws {
         _ = try await send(APIRequest(method: .post, path: path, expectedStatus: 204))
     }
 
-    func put<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type = Value.self) async throws -> Value {
-        try unwrap(try await send(APIRequest(method: .put, path: path, body: JSONEncoder().encode(body), expectedStatus: 200)))
+    func put<Value: Decodable & Sendable>(
+        _ path: String, body: some Encodable, as _: Value.Type = Value.self
+    ) async throws -> Value {
+        try unwrap(
+            await send(
+                APIRequest(
+                    method: .put,
+                    path: path,
+                    body: JSONEncoder().encode(body),
+                    expectedStatus: 200
+                )
+            )
+        )
     }
 
     func patch(_ path: String, body: some Encodable) async throws {
-        _ = try await send(APIRequest(method: .patch, path: path, body: JSONEncoder().encode(body), expectedStatus: 204))
+        _ = try await send(
+            APIRequest(
+                method: .patch,
+                path: path,
+                body: JSONEncoder().encode(body),
+                expectedStatus: 204
+            )
+        )
     }
 
     /// Some settings endpoints return the updated resource with HTTP 200.
-    func patch<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type) async throws -> Value {
-        try unwrap(try await send(APIRequest(method: .patch, path: path, body: JSONEncoder().encode(body), expectedStatus: 200)))
+    func patch<Value: Decodable & Sendable>(_ path: String, body: some Encodable, as _: Value.Type)
+        async throws -> Value
+    {
+        try unwrap(
+            await send(
+                APIRequest(
+                    method: .patch, path: path, body: JSONEncoder().encode(body),
+                    expectedStatus: 200
+                )
+            )
+        )
     }
 
     func delete(_ path: String) async throws {
@@ -124,11 +177,15 @@ private nonisolated var decoder: JSONDecoder {
         let container = try decoder.singleValueContainer()
         let value = try container.decode(String.self)
         let formatter = ISO8601DateFormatter()
-        for options: ISO8601DateFormatter.Options in [[.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime]] {
+        for options: ISO8601DateFormatter.Options in [
+            [.withInternetDateTime, .withFractionalSeconds], [.withInternetDateTime],
+        ] {
             formatter.formatOptions = options
             if let date = formatter.date(from: value) { return date }
         }
-        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid timestamp: \(value)")
+        throw DecodingError.dataCorruptedError(
+            in: container, debugDescription: "Invalid timestamp: \(value)"
+        )
     }
     return decoder
 }

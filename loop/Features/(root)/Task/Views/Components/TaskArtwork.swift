@@ -21,7 +21,10 @@ struct TaskArtwork: View {
             if UIImage(named: assetName) != nil {
                 Image(assetName).resizable().renderingMode(.template).scaledToFit()
             } else {
-                AsyncImage(url: AppEnvironment.current.assetBaseURL.appending(path: task.assetKey)) { phase in
+                AsyncImage(url: AppEnvironment.current.assetBaseURL
+                    .appending(path: task.assetKey))
+                {
+                    phase in
                     if let image = phase.image {
                         image.resizable().renderingMode(.template).scaledToFit()
                     } else {

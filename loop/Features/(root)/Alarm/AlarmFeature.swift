@@ -70,7 +70,10 @@ struct AlarmFeature {
 
             case let .authorizationResponse(status):
                 state.authorizationStatus = status
-                return status == .authorized ? schedule(&state) : showError(Self.deniedMessage, &state)
+                return status == .authorized ? schedule(&state) : showError(
+                    Self.deniedMessage,
+                    &state
+                )
 
             case .permissionSkipped:
                 guard !state.isSaving else { return .none }
@@ -81,13 +84,16 @@ struct AlarmFeature {
                 switch state.authorizationStatus {
                 case .authorized:
                     return schedule(&state)
+
                 case .unknown:
                     state.authorizationStatus = .requesting
                     return .run { send in
                         await send(.authorizationResponse(alarmScheduler.requestAuthorization()))
                     }
+
                 case .denied:
                     return showError(Self.deniedMessage, &state)
+
                 case .requesting:
                     return .none
                 }
@@ -129,7 +135,8 @@ struct AlarmFeature {
                     // Scheduling cancels the old alarm first, so put it back.
                     if alarm.isEnabled,
                        var previous = saved.wrappedValue.alarms.first(where: { $0.id == alarm.id }),
-                       previous.isEnabled {
+                       previous.isEnabled
+                    {
                         do {
                             try await alarmScheduler.schedule(previous)
                         } catch {

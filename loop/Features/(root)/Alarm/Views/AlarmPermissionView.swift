@@ -77,7 +77,11 @@ private struct AlarmIslandAnimation: View {
             // Compact → expanded → hold → compact.
             KeyframeTrack(\.width) {
                 LinearKeyframe(120, duration: 0.8)
-                SpringKeyframe(350, duration: 0.6, spring: .smooth(duration: 0.5, extraBounce: 0.08))
+                SpringKeyframe(
+                    350,
+                    duration: 0.6,
+                    spring: .smooth(duration: 0.5, extraBounce: 0.08)
+                )
                 LinearKeyframe(350, duration: 2.1)
                 SpringKeyframe(120, duration: 0.55, spring: .smooth(duration: 0.45))
                 LinearKeyframe(120, duration: 0.35)

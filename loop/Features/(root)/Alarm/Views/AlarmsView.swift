@@ -125,7 +125,16 @@ private struct AlarmRow: View {
 #Preview {
     @Shared(.savedAlarms) var saved = SavedAlarms(
         alarms: [
-            Alarm(hour: 6, minute: 30, repeatDays: [.monday, .tuesday, .wednesday, .thursday, .friday], label: "Work"),
+            Alarm(
+                hour: 6, minute: 30, repeatDays: [
+                    .monday,
+                    .tuesday,
+                    .wednesday,
+                    .thursday,
+                    .friday,
+                ],
+                label: "Work"
+            ),
             Alarm(hour: 9, repeatDays: [.saturday, .sunday], sound: .birds, snoozeEnabled: false),
         ],
         isRestored: true

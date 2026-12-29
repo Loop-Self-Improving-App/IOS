@@ -18,7 +18,8 @@ struct OnboardingView: View {
         }
     }
 
-    /// The app picker fills the screen down to its own search field, so its arrow sits in the top bar.
+    /// The app picker fills the screen down to its own search field, so its arrow sits in the top
+    /// bar.
     private var showsArrowInTopBar: Bool { store.step == .apps }
 
     private var morph: Animation? { reduceMotion ? nil : .smooth(duration: 0.4) }
@@ -60,11 +61,14 @@ struct OnboardingView: View {
                         } label: {
                             Label("Back", image: "IconNavBack")
                         }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.app(.secondary, size: .icon))
-                            .disabled(!canGoBack)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.app(.secondary, size: .icon))
+                        .disabled(!canGoBack)
 
-                        OnboardingProgressBar(value: Double(store.currentStep) / Double(OnboardingFeature.State.stepCount))
+                        OnboardingProgressBar(
+                            value: Double(store.currentStep) /
+                                Double(OnboardingFeature.State.stepCount)
+                        )
 
                         if showsArrowInTopBar {
                             continueButton(size: .icon)
@@ -77,7 +81,11 @@ struct OnboardingView: View {
                     page
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .id(store.currentStep)
-                        .transition(OnboardingPageTransition(store: store, page: store.currentStep, reduceMotion: reduceMotion))
+                        .transition(
+                            OnboardingPageTransition(
+                                store: store, page: store.currentStep, reduceMotion: reduceMotion
+                            )
+                        )
                 }
                 .disabled(store.isCompleted)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: store.currentStep)
@@ -96,10 +104,15 @@ struct OnboardingView: View {
     private var heading: (title: String, subtitle: String)? {
         switch store.step {
         case .questions: (store.question.heading, store.question.subHeading)
-        case .alarm: showsBars ? ("Set your alarm", "") : nil // The permission screen has its own.
-        case .apps: showsBars ? ("Choose distracting apps", "") : nil // The permission screen has its own.
+
+        case .alarm: showsBars ? ("Set your alarm", "") :
+            nil // The permission screen has its own.
+        case .apps: showsBars ? ("Choose distracting apps", "") :
+            nil // The permission screen has its own.
         case .morningWindow: ("How long should apps stay locked?", "")
+
         case .tasks: ("Wake-up Tasks", "You'll get one each morning.")
+
         case .summary: ("Your morning", "")
         }
     }
@@ -116,7 +129,11 @@ struct OnboardingView: View {
     private var page: some View {
         VStack(spacing: store.step == .tasks ? Spacing.xs : Spacing.lg) {
             if let heading {
-                OnboardingHeading(title: heading.title, subtitle: heading.subtitle, isForDial: isDialStep)
+                OnboardingHeading(
+                    title: heading.title,
+                    subtitle: heading.subtitle,
+                    isForDial: isDialStep
+                )
             }
             pageContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -131,10 +148,13 @@ struct OnboardingView: View {
         switch store.step {
         case .questions:
             QuestionsView(store: store)
+
         case .alarm:
             AlarmView(store: store.scope(state: \.alarm, action: \.alarm))
+
         case .apps:
             AppBlockingView(store: store.scope(state: \.appBlocking, action: \.appBlocking))
+
         case .morningWindow:
             ClockWheel(
                 value: Binding(
@@ -152,8 +172,10 @@ struct OnboardingView: View {
             )
             .accessibilityIdentifier("morning-window-picker")
             .padding(.horizontal, -Spacing.lg)
+
         case .tasks:
             TasksView(store: store, isScrolling: $isScrolling)
+
         case .summary:
             OnboardingSummary(store: store)
         }
@@ -174,8 +196,11 @@ struct OnboardingView: View {
                 if showsArrow {
                     HStack(alignment: .center) {
                         if store.step == .alarm {
-                            AlarmPreferencesView(store: store.scope(state: \.alarm, action: \.alarm))
-                                .disabled(isBusy)
+                            AlarmPreferencesView(store: store.scope(
+                                state: \.alarm,
+                                action: \.alarm
+                            ))
+                            .disabled(isBusy)
                         }
                         if !isSummary {
                             Spacer(minLength: 0)
@@ -186,7 +211,10 @@ struct OnboardingView: View {
                             .blur(radius: isTucked ? 8 : 0)
                             .opacity(isTucked ? 0 : 1)
                             .allowsHitTesting(!isTucked)
-                            .animation(reduceMotion ? .default : .smooth(duration: 0.3), value: isTucked)
+                            .animation(
+                                reduceMotion ? .default : .smooth(duration: 0.3),
+                                value: isTucked
+                            )
                     }
                 }
             }
@@ -237,14 +265,22 @@ struct OnboardingView: View {
 }
 
 #Preview("Dark • Alarm") {
-    OnboardingView(store: Store(initialState: OnboardingFeature.State(
-        step: .alarm,
-        alarm: AlarmFeature.State(authorizationStatus: .authorized),
-    )) { OnboardingFeature() })
+    OnboardingView(
+        store: Store(
+            initialState: OnboardingFeature.State(
+                step: .alarm,
+                alarm: AlarmFeature.State(authorizationStatus: .authorized)
+            )
+        ) { OnboardingFeature() }
+    )
     .preferredColorScheme(.dark)
 }
 
 #Preview("Dark • Morning lock") {
-    OnboardingView(store: Store(initialState: OnboardingFeature.State(step: .morningWindow)) { OnboardingFeature() })
-        .preferredColorScheme(.dark)
+    OnboardingView(
+        store: Store(initialState: OnboardingFeature.State(step: .morningWindow)) {
+            OnboardingFeature()
+        }
+    )
+    .preferredColorScheme(.dark)
 }
