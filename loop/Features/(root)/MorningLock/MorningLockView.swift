@@ -11,6 +11,7 @@ import SwiftUI
 struct MorningLockView: View {
     let store: StoreOf<MorningLockFeature>
     
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isUnlockPresented = false
 
     private var endsAt: Date { store.endsAt ?? .now }
@@ -18,7 +19,7 @@ struct MorningLockView: View {
 
     private var title: String {
         switch store.appCount {
-        case 0: "Your apps are locked"
+        case 0: "Apps are locked"
         case 1: "1 app is locked"
         default: "\(store.appCount) apps are locked"
         }
@@ -26,23 +27,58 @@ struct MorningLockView: View {
     
     private var taskName: String { store.tasks.today?.name ?? "your wake-up task" }
 
+    /// The task is done and the apps are free.
+    private var isUnlocked: Bool { store.activeTask?.isFinished == true && store.endsAt == nil }
 
     var body: some View {
-        Group {
-            if let task = store.scope(state: \.activeTask, action: \.activeTask) {
+        ZStack {
+            if store.endsAt != nil {
+                lockScreen
+                    .accessibilityHidden(store.activeTask != nil)
+                    .transition(.opacity)
+            }
+
+            orangeFill
+
+            if isUnlocked {
+                UnlockedView().transition(.blurReplace)
+            } else if let task = store.scope(state: \.activeTask, action: \.activeTask) {
                 MorningTaskView(store: task, errorMessage: store.errorMessage) {
                     isUnlockPresented = true
                 }
-            } else {
-                lockScreen
+                // Waits a moment, so the orange is there before the task.
+                .transition(
+                    BlurReplaceTransition(configuration: .downUp)
+                        .animation(.smooth(duration: 0.4).delay(0.15))
+                )
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.backgroundPrimary)
+        .animation(.smooth(duration: 0.5), value: store.activeTask == nil)
+        .animation(.smooth(duration: 0.5), value: isUnlocked)
         .alert("Unlock your apps?", isPresented: $isUnlockPresented) {
             Button("Unlock", role: .destructive) { store.send(.emergencyUnlockTapped) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This ends your morning lock without finishing your task.")
         }
+    }
+
+    /// Grows from the middle over the lock screen until it fills everything.
+    private var orangeFill: some View {
+        GeometryReader { geometry in
+            let isFull = store.activeTask != nil
+            let diameter = hypot(geometry.size.width, geometry.size.height)
+            Circle()
+                .fill(.taskBackground)
+                .frame(width: diameter, height: diameter)
+                .scaleEffect(isFull || reduceMotion ? 1 : 0.001)
+                .opacity(isFull || !reduceMotion ? 1 : 0)
+                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                .allowsHitTesting(isFull)
+        }
+        .ignoresSafeArea()
     }
 
     private var lockScreen: some View {
@@ -52,55 +88,14 @@ struct MorningLockView: View {
                 ?? "Finish \(taskName) to unlock them, or wait until \(endTime).",
             primaryTitle: "Start task",
             secondaryTitle: "Emergency unlock",
-            // Only the timer works for now. Steps, squats and puzzles come later.
-            isPrimaryEnabled: store.tasks.today?.verificationType == "timer",
+            // Steps and squats come later.
+            isPrimaryEnabled: [.timer, .puzzles].contains(store.tasks.today?.kind),
             secondaryColor: .danger,
             primaryAction: { store.send(.startTaskTapped) },
             secondaryAction: { isUnlockPresented = true }
         ) {
             LockCountdown(startedAt: store.startedAt ?? .now, endsAt: endsAt)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .background(.backgroundPrimary)
-    }
-}
-
-/// The time left, as a ring that empties. Sized for the 402pt wide phone mock-up.
-private struct LockCountdown: View {
-    let startedAt: Date
-    let endsAt: Date
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let left = max(0, endsAt.timeIntervalSince(context.date))
-            let total = max(1, endsAt.timeIntervalSince(startedAt))
-
-            VStack(spacing: Spacing.xl) {
-                ZStack {
-                    Circle()
-                        .stroke(.surfaceInput, lineWidth: 16)
-                    Circle()
-                        .trim(from: 0, to: min(1, left / total))
-                        .stroke(.controlTint, lineWidth: 16)
-                        .rotationEffect(.degrees(-90))
-                    Image("IconAppLockedApps")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 72, height: 72)
-                }
-                .frame(width: 190, height: 190)
-
-                Text("\(Int((left / 60).rounded(.up))) min left")
-                    .font(.system(size: 40, weight: .bold))
-                    .monospacedDigit()
-
-                Text("Apps unlock at \(endsAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 16))
-                    .foregroundStyle(.textTertiary)
-            }
-        }
-        .padding(.top, 260)
-        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 

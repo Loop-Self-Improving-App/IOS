@@ -18,10 +18,12 @@ struct MorningLockFeatureTests {
         return state
     }
     
-    private func task(id: Int, isActive: Bool = true, target: Int = 1) -> ServerTask {
+    private func task(
+        id: Int, isActive: Bool = true, kind: ServerTask.Kind = .timer, target: Int = 1
+    ) -> ServerTask {
         ServerTask(
             id: id, slug: "task-\(id)", name: "Task \(id)", summary: "", description: "",
-            assetKey: "", verificationType: "timer", defaultTarget: target, targetUnit: "seconds",
+            assetKey: "", verificationType: kind.rawValue, defaultTarget: target, targetUnit: "seconds",
             isActive: isActive, sortOrder: id, createdAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -122,11 +124,15 @@ struct MorningLockFeatureTests {
 
         await store.send(.startTaskTapped)
         #expect(store.state.activeTask?.task == stretch)
-        await store.send(.activeTask(.startTimer))
+        await store.send(.activeTask(.start))
         await clock.advance(by: .seconds(1))
         await store.receive(.unlocked)
         #expect(store.state.endsAt == nil)
-        #expect(store.state.activeTask == nil)
+        #expect(store.state.isPresented)
+
+        await clock.advance(by: .seconds(2))
+        await store.receive(.unlockedShown)
+        #expect(!store.state.isPresented)
     }
 
     @Test func leavingTheAppPausesTheTimer() async {
@@ -139,9 +145,38 @@ struct MorningLockFeatureTests {
             $0.continuousClock = clock
         }
 
-        let timer = await store.send(.startTimer)
+        let timer = await store.send(.start)
         await timer.cancel()
         await clock.advance(by: .seconds(60))
         #expect(store.state.progress == 4)
+    }
+
+    @Test func onlyRightAnswersCount() async throws {
+        let store = TestStore(
+            initialState: MorningTaskFeature.State(task: task(id: 1, kind: .puzzles, target: 2))
+        ) {
+            MorningTaskFeature()
+        }
+        store.exhaustivity = .off
+
+        await store.send(.start)
+        var puzzle = try #require(store.state.puzzle)
+        await store.send(.answerTapped(puzzle.solution + 1))
+        #expect(store.state.progress == 0)
+
+        for _ in 1 ... 2 {
+            puzzle = try #require(store.state.puzzle)
+            await store.send(.answerTapped(puzzle.solution))
+        }
+        #expect(store.state.progress == 2)
+        await store.receive(.finished)
+    }
+
+    @Test func aPuzzleHasFourDifferentAnswersWithTheRightOne() {
+        for _ in 1 ... 100 {
+            let puzzle = Puzzle.random()
+            #expect(Set(puzzle.answers).count == 4)
+            #expect(puzzle.answers.contains(puzzle.solution))
+        }
     }
 }

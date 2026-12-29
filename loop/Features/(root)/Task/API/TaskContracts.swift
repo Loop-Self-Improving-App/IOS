@@ -24,3 +24,15 @@ nonisolated struct ServerTask: Codable, Equatable, Identifiable, Sendable {
     let sortOrder: Int
     let createdAt: Date
 }
+
+nonisolated extension ServerTask {
+    enum Kind: String {
+        case timer
+        case steps = "step_count"
+        case squats = "squat_count"
+        case puzzles = "puzzle_count"
+    }
+
+    /// Nil when the server has a task type this version of the app doesn't know.
+    var kind: Kind? { Kind(rawValue: verificationType) }
+}

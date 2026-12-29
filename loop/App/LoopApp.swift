@@ -49,13 +49,17 @@ struct AppView: View {
         .foregroundStyle(.textPrimary)
         .tint(.controlTint)
         .overlay {
-            if store.morningLock.endsAt != nil {
-                MorningLockView(
-                    store: store
-                        .scope(state: \.morningLock, action: \.morningLock)
-                )
-                .foregroundStyle(.textPrimary)
+            ZStack {
+                if store.morningLock.isPresented {
+                    MorningLockView(
+                        store: store
+                            .scope(state: \.morningLock, action: \.morningLock)
+                    )
+                    .foregroundStyle(.textPrimary)
+                    .transition(.opacity)
+                }
             }
+            .animation(.smooth(duration: 0.3), value: store.morningLock.isPresented)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.onboarding(.syncPending)) }

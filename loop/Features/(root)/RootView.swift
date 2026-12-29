@@ -15,12 +15,16 @@ struct RootView: View {
     var onTestLock: () -> Void = {}
 
     @Environment(\.scenePhase) private var scenePhase
+    @Namespace private var alarmEditor
 
     var body: some View {
         TabView(selection: $store.selectedTab.sending(\.tabSelected)) {
             Tab(value: RootFeature.Tab.alarms) {
                 NavigationStack {
-                    AlarmsView(store: store.scope(state: \.alarms, action: \.alarms)) {
+                    AlarmsView(
+                        store: store.scope(state: \.alarms, action: \.alarms),
+                        namespace: alarmEditor
+                    ) {
                         store.send(.addAlarmTapped)
                     }
                 }
@@ -61,6 +65,12 @@ struct RootView: View {
         .sheet(item: $store.scope(state: \.editAlarm, action: \.editAlarm)) { store in
             NewAlarmView(store: store)
                 .tint(.controlTint)
+                .navigationTransition(
+                    .zoom(
+                        sourceID: store.isNew ? "new" : store.alarm.id.uuidString,
+                        in: alarmEditor
+                    )
+                )
         }
         .tint(.controlTint)
     }
