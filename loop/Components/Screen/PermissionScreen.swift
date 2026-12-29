@@ -7,6 +7,7 @@ struct PermissionScreen<Illustration: View>: View {
     let primaryTitle: String
     let secondaryTitle: String
     var isPrimaryEnabled = true
+    var secondaryColor: Color?
     let primaryAction: () -> Void
     let secondaryAction: () -> Void
     @ViewBuilder let illustration: Illustration
@@ -32,7 +33,7 @@ struct PermissionScreen<Illustration: View>: View {
                     .buttonStyle(.app)
                     .disabled(!isPrimaryEnabled)
                 Button(secondaryTitle, action: secondaryAction)
-                    .buttonStyle(.app(.ghost))
+                    .buttonStyle(.app(.ghost, foreground: secondaryColor))
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

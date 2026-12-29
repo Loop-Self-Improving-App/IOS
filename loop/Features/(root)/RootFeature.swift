@@ -13,6 +13,9 @@ struct RootFeature {
     enum Tab: Hashable {
         case alarms
         case profile
+        #if DEBUG
+        case testLock
+        #endif
     }
 
     @ObservableState

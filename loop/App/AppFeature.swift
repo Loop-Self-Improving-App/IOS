@@ -20,6 +20,7 @@ struct AppFeature {
         var auth = AuthFeature.State()
         var onboarding = OnboardingFeature.State()
         var root = RootFeature.State()
+        var morningLock = MorningLockFeature.State()
     }
 
     enum Action: Equatable {
@@ -32,6 +33,7 @@ struct AppFeature {
         case auth(AuthFeature.Action)
         case root(RootFeature.Action)
         case onboarding(OnboardingFeature.Action)
+        case morningLock(MorningLockFeature.Action)
     }
 
     /// The last signed-in user, so the app opens without a connection. Saved once onboarding is
@@ -48,6 +50,7 @@ struct AppFeature {
         Scope(state: \.auth, action: \.auth) { AuthFeature() }
         Scope(state: \.root, action: \.root) { RootFeature() }
         Scope(state: \.onboarding, action: \.onboarding) { OnboardingFeature() }
+        Scope(state: \.morningLock, action: \.morningLock) { MorningLockFeature() }
 
         Reduce { state, action in
             switch action {
@@ -177,7 +180,7 @@ struct AppFeature {
             case .root(.delegate(.unauthorized)), .onboarding(.delegate(.unauthorized)):
                 return .send(.auth(.sessionExpired))
 
-            case .auth, .onboarding, .root:
+            case .auth, .onboarding, .root, .morningLock:
                 return .none
             }
         }

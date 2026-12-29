@@ -648,4 +648,20 @@ struct AppFeatureTests {
             $0.root.tasks.pool = [task]
         }
     }
+    
+    @Test func theLockStaysWhenTheLoginExpires() async {
+        var state = authenticatedState()
+        state.route = .root
+        state.morningLock.$endsAt = Shared<Date?>(value: Date(timeIntervalSince1970: 1800))
+        let store = makeStore(state) {
+            $0[AuthTokenStore.self].delete = {}
+        }
+        store.exhaustivity = .off
+
+        await store.send(.root(.delegate(.unauthorized)))
+        await store.receive(.auth(.delegate(.unauthenticated)))
+        #expect(store.state.route == .auth)
+        #expect(store.state.morningLock.endsAt != nil)
+    }
 }
+
