@@ -21,8 +21,8 @@ struct TaskPoolAPITests {
         #expect(request.method == .put)
         #expect(request.path == "users/me/task-pool")
         #expect(request.expectedStatus == 200)
-        let body = try JSONSerialization
-            .jsonObject(with: #require(request.body)) as? [String: [Int]]
+        let body =
+            try JSONSerialization.jsonObject(with: #require(request.body)) as? [String: [Int]]
         #expect(body == ["taskIds": [1, 3]])
     }
 

@@ -32,10 +32,9 @@ struct SavedAlarmsTests {
         await #expect(throws: APIClient.Failure.httpStatus(500)) {
             try await withDependencies {
                 $0[AlarmAPI.self].list = { throw APIClient.Failure.httpStatus(500) }
-                $0[AlarmAPI.self]
-                    .sync = { _ in
-                        Issue.record("Nothing may be uploaded before the backup is loaded")
-                    }
+                $0[AlarmAPI.self].sync = { _ in
+                    Issue.record("Nothing may be uploaded before the backup is loaded")
+                }
             } operation: {
                 try await saved.sync()
             }

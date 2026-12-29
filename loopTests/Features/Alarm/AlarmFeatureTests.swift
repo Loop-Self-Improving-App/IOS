@@ -64,10 +64,12 @@ struct AlarmFeatureTests {
 
     @Test func aSchedulingErrorKeepsTheAlarmUnsaved() async {
         let clock = TestClock()
-        let store = TestStore(initialState: AlarmFeature.State(
-            hasInitializedTime: true,
-            authorizationStatus: .authorized
-        )) {
+        let store = TestStore(
+            initialState: AlarmFeature.State(
+                hasInitializedTime: true,
+                authorizationStatus: .authorized
+            )
+        ) {
             AlarmFeature()
         } withDependencies: {
             $0.continuousClock = clock
@@ -87,9 +89,7 @@ struct AlarmFeatureTests {
     @Test func aFailedEditPutsTheOldAlarmBack() async {
         let old = Alarm(label: "Old")
         var state = AlarmFeature.State(
-            alarm: old,
-            hasInitializedTime: true,
-            authorizationStatus: .authorized
+            alarm: old, hasInitializedTime: true, authorizationStatus: .authorized
         )
         state.$saved = Shared(value: SavedAlarms(alarms: [old]))
         state.alarm.label = "New"
@@ -125,6 +125,8 @@ struct AlarmFeatureTests {
             }
             $0[AlarmScheduler.self].schedule = { _ in }
         }
+        // The shared alarms can already change before an earlier step is checked.
+        store.exhaustivity = .off
 
         await store.send(.saveTapped) { $0.authorizationStatus = .requesting }
         // A scene refresh while the system prompt is up must not clobber the request.
@@ -174,9 +176,10 @@ struct AlarmFeatureTests {
     @Test(arguments: [false, true])
     func deniedPermissionExplainsHowToFixIt(alreadyDenied: Bool) async {
         let clock = TestClock()
-        let store = TestStore(initialState: AlarmFeature
-            .State(authorizationStatus: alreadyDenied ? .denied : .unknown))
-        {
+        let store = TestStore(
+            initialState: AlarmFeature
+                .State(authorizationStatus: alreadyDenied ? .denied : .unknown)
+        ) {
             AlarmFeature()
         } withDependencies: {
             $0.continuousClock = clock

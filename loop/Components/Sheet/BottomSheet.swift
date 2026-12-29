@@ -31,8 +31,7 @@ struct BottomSheet<Content: View>: View {
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { bottomInset = $0 }
         // The system adds the home indicator's height to a detent, so take it back out.
         .presentationDetents(
-            [.height(height - bottomInset)],
-            selection: .constant(.height(height - bottomInset))
+            [.height(height - bottomInset)], selection: .constant(.height(height - bottomInset))
         )
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(36)

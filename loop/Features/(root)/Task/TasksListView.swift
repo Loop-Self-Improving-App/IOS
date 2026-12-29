@@ -26,8 +26,7 @@ struct TasksListView: View {
                         }
                         if store.tasks.isEmpty {
                             ContentUnavailableView(
-                                "No tasks available",
-                                image: "IconAppTasks",
+                                "No tasks available", image: "IconAppTasks",
                                 description: Text("Your wake-up tasks will appear here.")
                             )
                         }

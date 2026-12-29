@@ -20,14 +20,18 @@ struct OptionButton<Label: View>: View {
             }
             .multilineTextAlignment(.leading)
         }
-        .buttonStyle(isSelected
-            ? .app(size: size, tint: .selectionSelectedFill, foreground: .selectionSelectedLabel)
-            : .app(
-                .secondary,
-                size: size,
-                tint: unselectedTint ?? .selectionFill,
-                foreground: .selectionLabel
-            ))
+        .buttonStyle(
+            isSelected
+                ? .app(
+                    size: size,
+                    tint: .selectionSelectedFill,
+                    foreground: .selectionSelectedLabel
+                )
+                : .app(
+                    .secondary, size: size, tint: unselectedTint ?? .selectionFill,
+                    foreground: .selectionLabel
+                )
+        )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -129,10 +129,9 @@ struct AuthFeature {
                 state.errorMessage = nil
 
                 // A failed local cleanup can be retried after the server account is gone.
-                if state.accountDeletionSucceeded { return clearSession(
-                    state.$savedAlarms,
-                    accountDeleted: true
-                ) }
+                if state.accountDeletionSucceeded {
+                    return clearSession(state.$savedAlarms, accountDeleted: true)
+                }
                 return .run { send in
                     do {
                         try await userAPI.deleteUser()
@@ -161,7 +160,8 @@ struct AuthFeature {
 
             case .alarmCleanupFailed:
                 state.isLoading = false
-                state.errorMessage = "Could not back up or turn off your alarms. Please try again to finish signing out."
+                state.errorMessage =
+                    "Could not back up or turn off your alarms. Please try again to finish signing out."
                 return .none
 
             case .logoutFailed:
@@ -172,9 +172,9 @@ struct AuthFeature {
         }
     }
 
-    private func clearSession(_ savedAlarms: Shared<SavedAlarms>,
-                              accountDeleted: Bool) -> Effect<Action>
-    {
+    private func clearSession(_ savedAlarms: Shared<SavedAlarms>, accountDeleted: Bool) -> Effect<
+        Action
+    > {
         .run { send in
             do {
                 // Back up unsent alarm changes while still signed in, then silence this phone.

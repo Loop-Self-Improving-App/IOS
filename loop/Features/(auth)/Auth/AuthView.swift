@@ -52,8 +52,14 @@ struct LoginView: View {
                 Button("Continue with Apple", systemImage: "apple.logo") { login(.apple) }
                     .buttonStyle(.app(tint: .foregroundPrimary, foreground: .foregroundInverse))
 
-                Button { login(.google) } label: {
-                    Label { Text("Continue with Google") } icon: { Image("GoogleIcon") }
+                Button {
+                    login(.google)
+                } label: {
+                    Label {
+                        Text("Continue with Google")
+                    } icon: {
+                        Image("GoogleIcon")
+                    }
                 }
                 .buttonStyle(.app(.secondary))
             }

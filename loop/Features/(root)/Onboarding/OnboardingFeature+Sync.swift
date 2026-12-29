@@ -29,9 +29,9 @@ extension OnboardingFeature {
                 do {
                     if operation == .complete {
                         if let morningWindow {
-                            _ = try await userAPI
-                                .updateUser(UpdateUserRequest(morningWindowMin: morningWindow
-                                        .rawValue))
+                            _ = try await userAPI.updateUser(
+                                UpdateUserRequest(morningWindowMin: morningWindow.rawValue)
+                            )
                             try Task.checkCancellation()
                         }
                         if !poolWasSaved {

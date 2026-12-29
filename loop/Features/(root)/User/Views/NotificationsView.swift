@@ -26,9 +26,7 @@ struct NotificationsView: View {
     }
 
     private func row(
-        _ title: LocalizedStringKey,
-        icon: String,
-        value: LocalizedStringKey = "",
+        _ title: LocalizedStringKey, icon: String, value: LocalizedStringKey = "",
         isOn: Binding<Bool>
     ) -> some View {
         Toggle(isOn: isOn) {

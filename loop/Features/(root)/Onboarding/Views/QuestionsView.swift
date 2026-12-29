@@ -23,14 +23,20 @@ struct QuestionsView: View {
     var body: some View {
         switch question.body {
         case .time:
-            ClockTimePicker(selection: Binding { selectedTime } set: { select($0) })
-                .padding(.horizontal, -Spacing.lg)
-                .accessibilityLabel(question.heading)
-                .onAppear {
-                    // Record the default time so the question can be answered without touching the
-                    // clock.
-                    if store.answers[question.id] == nil { select(selectedTime) }
+            ClockTimePicker(
+                selection: Binding {
+                    selectedTime
+                } set: {
+                    select($0)
                 }
+            )
+            .padding(.horizontal, -Spacing.lg)
+            .accessibilityLabel(question.heading)
+            .onAppear {
+                // Record the default time so the question can be answered without touching the
+                // clock.
+                if store.answers[question.id] == nil { select(selectedTime) }
+            }
 
         case let .single(options):
             optionList(options)
@@ -38,10 +44,12 @@ struct QuestionsView: View {
     }
 
     private func select(_ date: Date) {
-        store.send(.timeAnswerSelected(
-            hour: Calendar.current.component(.hour, from: date),
-            minute: Calendar.current.component(.minute, from: date)
-        ))
+        store.send(
+            .timeAnswerSelected(
+                hour: Calendar.current.component(.hour, from: date),
+                minute: Calendar.current.component(.minute, from: date)
+            )
+        )
     }
 
     private func optionList(_ options: [QuestionOption]) -> some View {

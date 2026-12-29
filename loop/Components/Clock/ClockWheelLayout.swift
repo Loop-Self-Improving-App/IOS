@@ -31,9 +31,7 @@ nonisolated struct ClockWheelLayout {
             // Match the alarm's half-width wheel, rather than enlarging the type for a full-width
             // dial.
             fontSize = Self.fontSize(
-                width: max((width - Spacing.lg) / 2, 1),
-                height: height,
-                textScale: textScale
+                width: max((width - Spacing.lg) / 2, 1), height: height, textScale: textScale
             )
         }
     }

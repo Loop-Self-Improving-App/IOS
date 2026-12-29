@@ -8,6 +8,7 @@ import Foundation
 struct OnboardingFeature {
     // MARK: - Persistence and cancellation
 
+    static let appsKey = "onboarding.locked-apps"
     static let draftKey = "onboarding.draft"
     static let completedKey = "onboarding.completed"
     static let pendingSyncKey = "onboarding.pending-sync"
@@ -148,6 +149,13 @@ struct OnboardingFeature {
             guard !state.isCompleted, state.currentStep > previousStep else { return .none }
             return queueSync(.update, &state)
         }
+        .onChange(of: \.appBlocking.savedSelection) { _, state in
+            defaults.set(
+                state.appBlocking.savedSelection?.encodedSelection,
+                forKey: state.storageKey(Self.appsKey)
+            )
+            return .none
+        }
     }
 
     // MARK: - Action handling
@@ -156,7 +164,7 @@ struct OnboardingFeature {
         let canNavigate = !state.isCompleted && !state.alarm.isSaving
 
         switch action {
-        // Lifecycle
+    // Lifecycle
 
         case .task:
             return .merge(
@@ -169,7 +177,7 @@ struct OnboardingFeature {
                 .cancellable(id: CancelID.connectivity, cancelInFlight: true)
             )
 
-        // Questions
+    // Questions
 
         case let .singleAnswerSelected(option):
             state.answers[state.question.id] = .single(option)
@@ -179,14 +187,14 @@ struct OnboardingFeature {
             state.answers[state.question.id] = .time(hour: hour, minute: minute)
             return .none
 
-        // Morning app lock
+    // Morning app lock
 
         case let .morningWindowSelected(duration):
             guard !state.isCompleted else { return .none }
             state.morningWindowMin = duration
             return .none
 
-        // Wake-up tasks
+    // Wake-up tasks
 
         case .tasksRequested:
             guard !state.isLoadingTasks, !state.hasLoadedTasks else { return .none }
@@ -196,9 +204,10 @@ struct OnboardingFeature {
             state.isLoadingTasks = false
             state.hasLoadedTasks = true
             state.tasksErrorMessage = nil
-            state.tasks = tasks
-                .filter(\.isActive)
-                .sorted { $0.sortOrder < $1.sortOrder }
+            state.tasks =
+                tasks
+                    .filter(\.isActive)
+                    .sorted { $0.sortOrder < $1.sortOrder }
             return .none
 
         case let .tasksFailed(message):
@@ -211,7 +220,7 @@ struct OnboardingFeature {
             if state.selectedTaskIDs.remove(id) == nil { state.selectedTaskIDs.insert(id) }
             return .none
 
-        // Child features
+    // Child features
 
         case .alarm(.delegate(.saved)), .alarm(.delegate(.skipped)):
             guard !state.isCompleted else { return .none }
@@ -225,7 +234,7 @@ struct OnboardingFeature {
             state.step = OnboardingStep.apps.next
             return .none
 
-        // Navigation
+    // Navigation
 
         case .nextTapped:
             guard canNavigate else { return .none }
@@ -250,7 +259,8 @@ struct OnboardingFeature {
 
             case .apps:
                 guard state.appBlocking.authorizationStatus == .authorized,
-                      state.appBlocking.errorMessage == nil else { return .none }
+                      state.appBlocking.errorMessage == nil
+                else { return .none }
 
             case .morningWindow:
                 // Continuing confirms the dial's initial 30-minute choice too.
@@ -296,7 +306,7 @@ struct OnboardingFeature {
             defaults.set(true, forKey: state.storageKey(Self.completedKey))
             return .merge(queueSync(.complete, &state), .send(.delegate(.completed)))
 
-        // Synchronization
+    // Synchronization
 
         case let .connectivityChanged(isConnected):
             state.isConnected = isConnected
@@ -327,7 +337,7 @@ struct OnboardingFeature {
             }
             .cancellable(id: CancelID.retry, cancelInFlight: true)
 
-        // Unhandled child and delegate actions
+    // Unhandled child and delegate actions
 
         case .alarm, .appBlocking, .delegate:
             return .none

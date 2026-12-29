@@ -16,8 +16,7 @@ struct AppBlockingFeature {
             guard let savedSelection else { return state }
             do {
                 state.selection = try JSONDecoder().decode(
-                    FamilyActivitySelection.self,
-                    from: savedSelection.encodedSelection
+                    FamilyActivitySelection.self, from: savedSelection.encodedSelection
                 )
             } catch {
                 state.savedSelection = nil

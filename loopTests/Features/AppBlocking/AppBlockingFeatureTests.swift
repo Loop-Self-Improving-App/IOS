@@ -50,8 +50,9 @@ struct AppBlockingFeatureTests {
     }
 
     @Test func corruptSelectionIsDroppedWithAnError() {
-        let restored = AppBlockingFeature.State
-            .restored(from: AppSelection(encodedSelection: Data("bad".utf8)))
+        let restored = AppBlockingFeature.State.restored(
+            from: AppSelection(encodedSelection: Data("bad".utf8))
+        )
         #expect(restored.savedSelection == nil)
         #expect(restored.errorMessage != nil)
     }

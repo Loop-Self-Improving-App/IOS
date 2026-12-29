@@ -9,11 +9,8 @@ struct ProfileRow: View {
     var value: Text?
 
     init(
-        _ title: LocalizedStringKey,
-        icon: String? = nil,
-        color: Color = .textPrimary,
-        showsChevron: Bool = false,
-        value: Text? = nil
+        _ title: LocalizedStringKey, icon: String? = nil, color: Color = .textPrimary,
+        showsChevron: Bool = false, value: Text? = nil
     ) {
         self.title = title
         self.icon = icon

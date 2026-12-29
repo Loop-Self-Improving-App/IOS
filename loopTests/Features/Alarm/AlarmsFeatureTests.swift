@@ -25,7 +25,10 @@ struct AlarmsFeatureTests {
         } withDependencies: {
             $0[AlarmScheduler.self].scheduledIDs = { [] }
             $0[AlarmAPI.self].list = {
-                let attempt = attempts.withValue { $0 += 1; return $0 }
+                let attempt = attempts.withValue {
+                    $0 += 1
+                    return $0
+                }
                 if attempt == 1 { throw APIClient.Failure.httpStatus(500) }
                 return []
             }
@@ -44,11 +47,9 @@ struct AlarmsFeatureTests {
 
     @Test func aFailedBackupStaysQuietAndIsKeptForLater() async {
         let alarm = Alarm()
-        let store = TestStore(initialState: state(SavedAlarms(
-            alarms: [alarm],
-            needsSync: true,
-            isRestored: true
-        ))) {
+        let store = TestStore(
+            initialState: state(SavedAlarms(alarms: [alarm], needsSync: true, isRestored: true))
+        ) {
             AlarmsFeature()
         } withDependencies: {
             $0[AlarmScheduler.self].scheduledIDs = { [alarm.id] }
@@ -64,10 +65,9 @@ struct AlarmsFeatureTests {
         let rang = Alarm(label: "Rang")
         let waiting = Alarm(label: "Waiting")
         let repeating = Alarm(repeatDays: [.monday], label: "Repeating")
-        let store = TestStore(initialState: state(SavedAlarms(
-            alarms: [rang, waiting, repeating],
-            isRestored: true
-        ))) {
+        let store = TestStore(
+            initialState: state(SavedAlarms(alarms: [rang, waiting, repeating], isRestored: true))
+        ) {
             AlarmsFeature()
         } withDependencies: {
             $0[AlarmScheduler.self].scheduledIDs = { [waiting.id] }
@@ -114,16 +114,21 @@ struct AlarmsFeatureTests {
     }
 
     @Test func aFailedDeletionBringsTheAlarmBack() async {
+        let clock = TestClock()
         let alarm = Alarm()
         let store = TestStore(initialState: state(SavedAlarms(alarms: [alarm], isRestored: true))) {
             AlarmsFeature()
         } withDependencies: {
-            $0[AlarmScheduler.self].cancel = { _ in throw URLError(.unknown) }
+            $0[AlarmScheduler.self].cancel = { _ in
+                try await clock.sleep(for: .seconds(1))
+                throw URLError(.unknown)
+            }
         }
         store.exhaustivity = .off
 
         await store.send(.deleteSwiped(id: alarm.id))
         #expect(store.state.saved.alarms.isEmpty)
+        await clock.advance(by: .seconds(1))
         await store.receive(.changeFailed(alarm))
         #expect(store.state.saved.alarms == [alarm])
         #expect(store.state.errorMessage != nil)

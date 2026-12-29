@@ -39,10 +39,7 @@ struct ClockWheel: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let layout = ClockWheelLayout(
-                    size: geometry.size,
-                    axis: axis,
-                    isMirrored: isMirrored,
-                    textScale: textScale
+                    size: geometry.size, axis: axis, isMirrored: isMirrored, textScale: textScale
                 )
                 ZStack {
                     Circle()
@@ -144,10 +141,12 @@ struct ClockWheel: View {
             case .decrement: delta = -1
             @unknown default: return
             }
-            let index = wraps ? wrapped(selectionIndex + delta) : min(
-                max(selectionIndex + delta, 0),
-                values.count - 1
-            )
+            let index =
+                wraps
+                    ? wrapped(selectionIndex + delta) : min(
+                        max(selectionIndex + delta, 0),
+                        values.count - 1
+                    )
             value = values[index]
         }
         .sensoryFeedback(.selection, trigger: value)
@@ -175,7 +174,8 @@ struct ClockWheel: View {
 
     private func recenterIfNeeded() {
         guard wraps, let id = selectedID,
-              id < values.count || id >= values.count * (Self.cycleCount - 1) else { return }
+              id < values.count || id >= values.count * (Self.cycleCount - 1)
+        else { return }
         withTransaction(Transaction(animation: nil)) {
             selectedID = values.count * Self.middleCycle + wrapped(id)
         }

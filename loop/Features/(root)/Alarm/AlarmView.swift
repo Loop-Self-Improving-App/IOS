@@ -51,15 +51,19 @@ struct AlarmView: View {
 }
 
 #Preview("Authorized") {
-    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .authorized)) {
-        AlarmFeature()
-    })
+    AlarmView(
+        store: Store(initialState: AlarmFeature.State(authorizationStatus: .authorized)) {
+            AlarmFeature()
+        }
+    )
     .safeAreaPadding(.horizontal, Spacing.lg)
 }
 
 #Preview("Access off") {
-    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .denied)) {
-        AlarmFeature()
-    })
+    AlarmView(
+        store: Store(initialState: AlarmFeature.State(authorizationStatus: .denied)) {
+            AlarmFeature()
+        }
+    )
     .safeAreaPadding(.horizontal, Spacing.lg)
 }

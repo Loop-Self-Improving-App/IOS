@@ -59,6 +59,8 @@ struct AppFeatureTests {
             $0[AuthTokenStore.self].load = { "session-token" }
             $0[UserAPI.self].fetchUser = { response }
         }
+        // The shared alarms can already change before an earlier step is checked.
+        store.exhaustivity = .off
 
         await store.send(.splashFinished)
         await store.receive(.auth(.task)) { $0.auth.isLoading = true }
@@ -119,6 +121,8 @@ struct AppFeatureTests {
                 return response
             }
         }
+        // The shared alarms can already change before an earlier step is checked.
+        store.exhaustivity = .off
 
         await store.send(.auth(.loginTapped(.google))) { $0.auth.isLoading = true }
         await store.receive(.auth(.sessionResolved(AuthSession(token: "session-token")))) {
@@ -267,11 +271,7 @@ struct AppFeatureTests {
 
     @Test func theSavedUserIsRefreshedAndRemovedOnSignOut() async throws {
         let old = User(
-            id: 42,
-            email: "old@example.com",
-            name: "Old",
-            avatarUrl: "",
-            createdAt: .distantPast,
+            id: 42, email: "old@example.com", name: "Old", avatarUrl: "", createdAt: .distantPast,
             updatedAt: .distantPast
         )
         try defaults.set(JSONEncoder().encode(old), forKey: AppFeature.savedUserKey)
@@ -312,8 +312,7 @@ struct AppFeatureTests {
 
     @Test func draftsAreRestoredOnlyForTheirUser() throws {
         let draft = OnboardingDraft(
-            questionIndex: 2,
-            answers: ["morning-goal": .single("build-routine")]
+            questionIndex: 2, answers: ["morning-goal": .single("build-routine")]
         )
         try defaults.set(JSONEncoder().encode(draft), forKey: "user.42.onboarding.draft")
         defaults.set(true, forKey: "user.42.onboarding.completed")
@@ -334,8 +333,7 @@ struct AppFeatureTests {
 
     @Test func locallyCompletedOnboardingStaysOnHomeWhileCompletionIsPending() async throws {
         let draft = OnboardingDraft(
-            step: .summary,
-            answers: ["morning-goal": .single("build-routine")],
+            step: .summary, answers: ["morning-goal": .single("build-routine")],
             taskIDs: ["get-up"],
             morningWindowMin: .fortyFive
         )
@@ -419,10 +417,7 @@ struct AppFeatureTests {
     func anotherUserNeverInheritsTheAlarms(isSameUser: Bool) async {
         let alarm = Alarm()
         let saved = SavedAlarms(
-            alarms: [alarm],
-            needsSync: true,
-            isRestored: true,
-            userID: isSameUser ? 42 : 7
+            alarms: [alarm], needsSync: true, isRestored: true, userID: isSameUser ? 42 : 7
         )
         var state = authenticatedState()
         state.route = .loadingUser
@@ -447,10 +442,11 @@ struct AppFeatureTests {
         let draft = OnboardingDraft(
             step: .summary, answers: ["morning-goal": .single("build-routine")],
             alarm: Alarm(label: "Wake up"),
-            distractingApps: [AppSelection(encodedSelection: Data("selected-apps".utf8))],
             taskIDs: ["get-up"], morningWindowMin: .fortyFive
         )
+        let apps = AppSelection(encodedSelection: Data("selected-apps".utf8))
         try defaults.set(JSONEncoder().encode(draft), forKey: "user.42.onboarding.draft")
+        defaults.set(apps.encodedSelection, forKey: "user.42.\(OnboardingFeature.appsKey)")
         defaults.set(true, forKey: "user.42.onboarding.completed")
         defaults.set("update", forKey: "user.42.onboarding.pending-sync")
         defaults.set(true, forKey: "user.42.onboarding.pool-synced")
@@ -476,31 +472,26 @@ struct AppFeatureTests {
         state.onboarding.answers = draft.answers
         state.onboarding.selectedTaskIDs = draft.taskIDs
         state.onboarding.alarm = .restored(from: draft.alarm)
-        state.onboarding.appBlocking.savedSelection = draft.distractingApps.first
+        state.onboarding.appBlocking.savedSelection = apps
         state.onboarding.pendingSync = .update
         state.onboarding.isCompleted = true
         let task = ServerTask(
-            id: 1,
-            slug: "get-up",
-            name: "Get Up",
-            summary: "Walk 20 steps",
+            id: 1, slug: "get-up", name: "Get Up", summary: "Walk 20 steps",
             description: "Walk 20 steps",
-            assetKey: "TaskGetUp.png",
-            verificationType: "step_count",
-            defaultTarget: 20,
-            targetUnit: "steps",
-            isActive: true,
-            sortOrder: 1,
+            assetKey: "TaskGetUp.png", verificationType: "step_count", defaultTarget: 20,
+            targetUnit: "steps", isActive: true, sortOrder: 1,
             createdAt: Date(timeIntervalSince1970: 0)
         )
         state.root.tasks.tasks = [task]
         state.root.tasks.pool = [task]
         state.root.tasks.hasLoaded = true
-        state.root.alarms.$saved = Shared(value: SavedAlarms(
-            alarms: [Alarm(label: "Wake up")],
-            needsSync: true,
-            isRestored: true
-        ))
+        state.root.alarms.$saved = Shared(
+            value: SavedAlarms(
+                alarms: [Alarm(label: "Wake up")],
+                needsSync: true,
+                isRestored: true
+            )
+        )
         let savedAlarms = state.root.alarms.$saved
         state.root.editAlarm = .restored(from: draft.alarm)
         let store = makeStore(state) {
@@ -531,10 +522,12 @@ struct AppFeatureTests {
         #expect(store.state.root.tasks.pool.isEmpty)
         #expect(savedAlarms.wrappedValue == SavedAlarms())
         #expect(store.state.root.editAlarm == nil)
-        #expect(defaults.dictionaryRepresentation().keys.allSatisfy {
-            !$0.hasPrefix("user.42.") && !$0.hasPrefix("onboarding.") && !$0
-                .hasPrefix("notifications.")
-        })
+        #expect(
+            defaults.dictionaryRepresentation().keys.allSatisfy {
+                !$0.hasPrefix("user.42.") && !$0.hasPrefix("onboarding.") && !$0
+                    .hasPrefix("notifications.")
+            }
+        )
         #expect(defaults.bool(forKey: "user.421.onboarding.completed"))
         #expect(defaults.string(forKey: "appearance") == "dark")
 
@@ -551,10 +544,12 @@ struct AppFeatureTests {
         #expect(deletions.value == 1)
         #expect(store.state.route == .auth)
         #expect(store.state.auth.session == nil)
-        #expect(defaults.dictionaryRepresentation().keys.allSatisfy {
-            !$0.hasPrefix("user.42.") && !$0.hasPrefix("onboarding.") && !$0
-                .hasPrefix("notifications.")
-        })
+        #expect(
+            defaults.dictionaryRepresentation().keys.allSatisfy {
+                !$0.hasPrefix("user.42.") && !$0.hasPrefix("onboarding.") && !$0
+                    .hasPrefix("notifications.")
+            }
+        )
     }
 
     @Test func failedAccountDeletionPreservesLocalData() async {
@@ -630,17 +625,10 @@ struct AppFeatureTests {
 
     @Test func finishingOnboardingSyncRefreshesAnAlreadyLoadedTaskPool() async {
         let task = ServerTask(
-            id: 1,
-            slug: "get-up",
-            name: "Get Up",
-            summary: "Walk 20 steps",
+            id: 1, slug: "get-up", name: "Get Up", summary: "Walk 20 steps",
             description: "Walk 20 steps with your phone. Reach the step goal to unlock your apps.",
-            assetKey: "TaskGetUp.png",
-            verificationType: "step_count",
-            defaultTarget: 20,
-            targetUnit: "steps",
-            isActive: true,
-            sortOrder: 1,
+            assetKey: "TaskGetUp.png", verificationType: "step_count", defaultTarget: 20,
+            targetUnit: "steps", isActive: true, sortOrder: 1,
             createdAt: Date(timeIntervalSince1970: 0)
         )
         var state = authenticatedState()

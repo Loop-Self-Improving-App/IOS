@@ -59,8 +59,7 @@ struct AlarmScheduler: Sendable, DependencyKey {
             placeholder: .unknown
         ),
         requestAuthorization: unimplemented(
-            "AlarmScheduler.requestAuthorization",
-            placeholder: .denied
+            "AlarmScheduler.requestAuthorization", placeholder: .denied
         ),
         scheduledIDs: unimplemented("AlarmScheduler.scheduledIDs"),
         schedule: unimplemented("AlarmScheduler.schedule"),
@@ -69,8 +68,8 @@ struct AlarmScheduler: Sendable, DependencyKey {
     )
 }
 
-private nonisolated func configuration(for alarm: Alarm) -> AlarmManager
-    .AlarmConfiguration<LoopAlarmMetadata>
+private nonisolated func configuration(for alarm: Alarm)
+    -> AlarmManager.AlarmConfiguration<LoopAlarmMetadata>
 {
     let weekdays: [Locale.Weekday] = AlarmWeekday.allCases
         .filter { alarm.repeatDays.contains($0) }

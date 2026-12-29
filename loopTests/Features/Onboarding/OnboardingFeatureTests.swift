@@ -120,11 +120,13 @@ struct OnboardingFeatureTests {
     }
 
     @Test func alarmStepAdvancesOnlyAfterTheFeatureSaves() async {
-        let store = makeStore(OnboardingFeature.State(
-            step: .alarm,
-            alarm: AlarmFeature.State(authorizationStatus: .authorized, isSaving: true),
-            isConnected: false
-        ))
+        let store = makeStore(
+            OnboardingFeature.State(
+                step: .alarm,
+                alarm: AlarmFeature.State(authorizationStatus: .authorized, isSaving: true),
+                isConnected: false
+            )
+        )
 
         let alarm = store.state.alarm.alarm
         await store.send(.alarm(.saveSucceeded)) {
@@ -146,25 +148,25 @@ struct OnboardingFeatureTests {
     }
 
     @Test func navigationWaitsForAnInFlightSave() async {
-        let store = makeStore(OnboardingFeature.State(
-            step: .alarm,
-            alarm: AlarmFeature.State(isSaving: true)
-        ))
+        let store = makeStore(
+            OnboardingFeature.State(step: .alarm, alarm: AlarmFeature.State(isSaving: true))
+        )
 
         await store.send(.backTapped)
         await store.send(.nextTapped)
     }
 
-    @Test func appSelectionSurvivesStepNavigationAndBuildsTheDraft() async {
+    @Test func appSelectionSurvivesStepNavigation() async {
         let selection = AppSelection(encodedSelection: Data("saved-selection".utf8))
-        let store = makeStore(OnboardingFeature.State(
-            step: .apps,
-            appBlocking: AppBlockingFeature.State(
-                authorizationStatus: .authorized,
-                savedSelection: selection
-            ),
-            isConnected: false
-        ))
+        let store = makeStore(
+            OnboardingFeature.State(
+                step: .apps,
+                appBlocking: AppBlockingFeature.State(
+                    authorizationStatus: .authorized, savedSelection: selection
+                ),
+                isConnected: false
+            )
+        )
 
         await store.send(.nextTapped) {
             $0.step = .morningWindow
@@ -174,7 +176,7 @@ struct OnboardingFeatureTests {
             $0.isNavigatingBack = true
             $0.step = .apps
         }
-        #expect(store.state.draft.distractingApps == [selection])
+        #expect(store.state.appBlocking.savedSelection == selection)
     }
 
     @Test func featureSkipDelegatesControlTheFlow() async {
@@ -229,14 +231,12 @@ struct OnboardingFeatureTests {
     @Test func pickingASingleAnswerStaysOnTheQuestion() async {
         let store = makeStore(OnboardingFeature.State(isConnected: false))
 
-        await store
-            .send(.singleAnswerSelected("get-up-on-time")) {
-                $0.answers["morning-goal"] = .single("get-up-on-time")
-            }
-        await store
-            .send(.singleAnswerSelected("build-routine")) {
-                $0.answers["morning-goal"] = .single("build-routine")
-            }
+        await store.send(.singleAnswerSelected("get-up-on-time")) {
+            $0.answers["morning-goal"] = .single("get-up-on-time")
+        }
+        await store.send(.singleAnswerSelected("build-routine")) {
+            $0.answers["morning-goal"] = .single("build-routine")
+        }
         #expect(store.state.questionIndex == 0)
     }
 
@@ -285,10 +285,12 @@ struct OnboardingFeatureTests {
         original.selectedTaskIDs = ["walk", "mental"]
         original.alarm.alarm.label = "Morning"
         original.alarm.isSaving = true
-        original.appBlocking
-            .savedSelection = try AppSelection(encodedSelection: JSONEncoder().encode(selection))
+        original.appBlocking.savedSelection = try AppSelection(
+            encodedSelection: JSONEncoder().encode(selection)
+        )
         original.appBlocking.authorizationStatus = .requesting
         try defaults.set(JSONEncoder().encode(original.draft), forKey: OnboardingFeature.draftKey)
+        try defaults.set(JSONEncoder().encode(selection), forKey: OnboardingFeature.appsKey)
 
         let restored = OnboardingFeature.State.restored(from: defaults)
         #expect(restored.draft == original.draft)
@@ -314,8 +316,28 @@ struct OnboardingFeatureTests {
         let restored = OnboardingFeature.State.restored(from: defaults)
         #expect(restored.step == .apps)
         #expect(restored.alarm.alarm == alarm)
-        #expect(restored.draft.distractingApps == store.state.draft.distractingApps)
-        #expect(!restored.draft.distractingApps.isEmpty)
+        #expect(restored.appBlocking.savedSelection != nil)
+        #expect(
+            restored.appBlocking.savedSelection == store.state.appBlocking.savedSelection
+        )
+    }
+
+    @Test func chosenAppsStayAfterOnboardingAndBelongToOneUser() throws {
+        let selection = FamilyActivitySelection(includeEntireCategory: true)
+        try defaults.set(
+            JSONEncoder().encode(selection),
+            forKey: "user.42.\(OnboardingFeature.appsKey)"
+        )
+
+        let finished = OnboardingFeature.State.restored(
+            from: defaults, userID: 42, isCompleted: true
+        )
+        #expect(finished.appBlocking.selection == selection)
+
+        let otherUser = OnboardingFeature.State.restored(
+            from: defaults, userID: 7, isCompleted: true
+        )
+        #expect(otherUser.appBlocking.savedSelection == nil)
     }
 
     @Test func invalidDraftStartsFreshWithoutCrashing() {

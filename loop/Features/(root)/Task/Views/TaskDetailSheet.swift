@@ -40,15 +40,14 @@ struct TaskDetailSheet: View {
                     Text(isSelected ? "Remove from my tasks" : "Add to my tasks")
                 }
             }
-            .buttonStyle(isSelected ? .app(
-                .secondary,
-                tint: .backgroundPrimary,
-                foreground: .danger
-            ) : .app)
+            .buttonStyle(
+                isSelected ? .app(.secondary, tint: .backgroundPrimary, foreground: .danger) : .app
+            )
             .disabled(store.isSavingPool || isLastTask || store.isLoading)
             .multilineTextAlignment(.center)
-            .accessibilityLabel(isSelected ? "Remove \(task.name) from my tasks" :
-                "Add \(task.name) to my tasks")
+            .accessibilityLabel(
+                isSelected ? "Remove \(task.name) from my tasks" : "Add \(task.name) to my tasks"
+            )
         }
     }
 }

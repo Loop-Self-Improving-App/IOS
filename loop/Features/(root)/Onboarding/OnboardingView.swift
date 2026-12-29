@@ -65,8 +65,10 @@ struct OnboardingView: View {
                         .buttonStyle(.app(.secondary, size: .icon))
                         .disabled(!canGoBack)
 
-                        OnboardingProgressBar(value: Double(store.currentStep) /
-                            Double(OnboardingFeature.State.stepCount))
+                        OnboardingProgressBar(
+                            value: Double(store.currentStep) /
+                                Double(OnboardingFeature.State.stepCount)
+                        )
 
                         if showsArrowInTopBar {
                             continueButton(size: .icon)
@@ -79,11 +81,11 @@ struct OnboardingView: View {
                     page
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .id(store.currentStep)
-                        .transition(OnboardingPageTransition(
-                            store: store,
-                            page: store.currentStep,
-                            reduceMotion: reduceMotion
-                        ))
+                        .transition(
+                            OnboardingPageTransition(
+                                store: store, page: store.currentStep, reduceMotion: reduceMotion
+                            )
+                        )
                 }
                 .disabled(store.isCompleted)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: store.currentStep)
@@ -103,7 +105,8 @@ struct OnboardingView: View {
         switch store.step {
         case .questions: (store.question.heading, store.question.subHeading)
 
-        case .alarm: showsBars ? ("Set your alarm", "") : nil // The permission screen has its own.
+        case .alarm: showsBars ? ("Set your alarm", "") :
+            nil // The permission screen has its own.
         case .apps: showsBars ? ("Choose distracting apps", "") :
             nil // The permission screen has its own.
         case .morningWindow: ("How long should apps stay locked?", "")
@@ -262,16 +265,22 @@ struct OnboardingView: View {
 }
 
 #Preview("Dark • Alarm") {
-    OnboardingView(store: Store(initialState: OnboardingFeature.State(
-        step: .alarm,
-        alarm: AlarmFeature.State(authorizationStatus: .authorized)
-    )) { OnboardingFeature() })
-        .preferredColorScheme(.dark)
+    OnboardingView(
+        store: Store(
+            initialState: OnboardingFeature.State(
+                step: .alarm,
+                alarm: AlarmFeature.State(authorizationStatus: .authorized)
+            )
+        ) { OnboardingFeature() }
+    )
+    .preferredColorScheme(.dark)
 }
 
 #Preview("Dark • Morning lock") {
-    OnboardingView(store: Store(initialState: OnboardingFeature.State(step: .morningWindow)) {
-        OnboardingFeature()
-    })
+    OnboardingView(
+        store: Store(initialState: OnboardingFeature.State(step: .morningWindow)) {
+            OnboardingFeature()
+        }
+    )
     .preferredColorScheme(.dark)
 }

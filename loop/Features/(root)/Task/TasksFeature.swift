@@ -76,7 +76,8 @@ struct TasksFeature {
 
             case let .togglePoolMembership(id):
                 guard state.hasLoaded, !state.isLoading, !state.isSavingPool,
-                      state.tasks.contains(where: { $0.id == id }) else { return .none }
+                      state.tasks.contains(where: { $0.id == id })
+                else { return .none }
                 var ids = state.selectedTaskIDs
                 if ids.contains(id) {
                     guard ids.count > 1 else {

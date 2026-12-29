@@ -48,8 +48,7 @@ struct TasksView: View {
         .mask {
             VStack(spacing: 0) {
                 LinearGradient(
-                    colors: [isScrolledDown ? .clear : .black, .black],
-                    startPoint: .top,
+                    colors: [isScrolledDown ? .clear : .black, .black], startPoint: .top,
                     endPoint: .bottom
                 )
                 .frame(height: Spacing.lg)
@@ -74,8 +73,10 @@ struct TasksView: View {
 
                 Text(task.summary)
                     .font(.subheadline)
-                    .foregroundStyle(store.selectedTaskIDs.contains(task.slug) ? Color
-                        .selectionSelectedDetail : .selectionDetail)
+                    .foregroundStyle(
+                        store.selectedTaskIDs.contains(task.slug)
+                            ? Color.selectionSelectedDetail : .selectionDetail
+                    )
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)

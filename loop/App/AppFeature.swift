@@ -66,9 +66,10 @@ struct AppFeature {
                 let savedUser = defaults.data(forKey: Self.savedUserKey)
                     .flatMap { try? JSONDecoder().decode(User.self, from: $0) }
                 // Open with the saved user right away; the fetch below refreshes it.
-                let openSavedUser: Effect<Action> = savedUser.map {
-                    .send(.userFetched(UserResponse(user: $0, requiresOnboarding: false)))
-                } ?? .none
+                let openSavedUser: Effect<Action> =
+                    savedUser.map {
+                        .send(.userFetched(UserResponse(user: $0, requiresOnboarding: false)))
+                    } ?? .none
 
                 return .merge(
                     openSavedUser,
@@ -143,9 +144,10 @@ struct AppFeature {
                     }
                 }
 
-                for key in [OnboardingFeature.draftKey, OnboardingFeature.completedKey,
-                            OnboardingFeature.pendingSyncKey, OnboardingFeature.poolSyncedKey]
-                {
+                for key in [
+                    OnboardingFeature.draftKey, OnboardingFeature.completedKey,
+                    OnboardingFeature.pendingSyncKey, OnboardingFeature.poolSyncedKey,
+                ] {
                     defaults.removeObject(forKey: key)
                 }
 

@@ -4,8 +4,10 @@ struct HelpSupportView: View {
     /// None of these rows has a destination yet.
     private let groups: [[(title: String, icon: String)]] = [
         [
-            ("How Loop works", "IconInfoGuide"),
-            ("Why are my apps still locked?", "IconAppLockedApps"),
+            ("How Loop works", "IconInfoGuide"), (
+                "Why are my apps still locked?",
+                "IconAppLockedApps"
+            ),
             ("Screen Time issues", "IconInfoScreenTime"),
         ],
         [("Contact support", "IconInfoSupport"), ("Report a problem", "IconInfoReport")],

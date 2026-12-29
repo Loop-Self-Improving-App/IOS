@@ -45,24 +45,20 @@ struct LockingAppsAnimation: View {
             while true {
                 for index in phases.indices.shuffled() {
                     try await step(
-                        index,
-                        .clicking,
-                        after: .random(in: 0.45 ... 0.95),
+                        index, .clicking, after: .random(in: 0.45 ... 0.95),
                         animation: .spring(response: 0.22, dampingFraction: 0.55)
                     )
                     try await step(
-                        index,
-                        .locked,
-                        after: 0.22,
-                        animation: .spring(response: 0.35, dampingFraction: 0.65)
+                        index, .locked, after: 0.22, animation: .spring(
+                            response: 0.35,
+                            dampingFraction: 0.65
+                        )
                     )
                 }
                 try await Task.sleep(for: .seconds(1.4))
                 for index in phases.indices.shuffled() {
                     try await step(
-                        index,
-                        .unlocking,
-                        after: .random(in: 0.45 ... 0.95),
+                        index, .unlocking, after: .random(in: 0.45 ... 0.95),
                         animation: .spring(response: 0.25, dampingFraction: 0.6)
                     )
                     try await step(index, .idle, after: 0.3, animation: .easeOut(duration: 0.25))
@@ -74,12 +70,9 @@ struct LockingAppsAnimation: View {
         }
     }
 
-    private func step(
-        _ index: Int,
-        _ phase: Phase,
-        after seconds: Double,
-        animation: Animation
-    ) async throws {
+    private func step(_ index: Int, _ phase: Phase, after seconds: Double, animation: Animation)
+        async throws
+    {
         try await Task.sleep(for: .seconds(seconds))
         withAnimation(animation) { phases[index] = phase }
     }

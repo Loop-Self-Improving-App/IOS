@@ -15,22 +15,18 @@ struct OnboardingSummary: View {
         ScrollView {
             VStack(spacing: Spacing.sm) {
                 row(
-                    "Alarm",
-                    icon: "IconAppAlarms",
+                    "Alarm", icon: "IconAppAlarms",
                     value: store.alarm.alarm.time.formatted(date: .omitted, time: .shortened),
                     step: .alarm
                 )
                 row("Locked apps", icon: "IconAppLockedApps", value: "\(lockedCount)", step: .apps)
                 row(
-                    "Locked for",
-                    icon: "IconInfoTime",
+                    "Locked for", icon: "IconInfoTime",
                     value: "\((store.morningWindowMin ?? .thirty).rawValue) min",
                     step: .morningWindow
                 )
                 row(
-                    "Wake-up tasks",
-                    icon: "IconAppTasks",
-                    value: "\(store.selectedTaskIDs.count)",
+                    "Wake-up tasks", icon: "IconAppTasks", value: "\(store.selectedTaskIDs.count)",
                     step: .tasks
                 )
             }
@@ -41,7 +37,9 @@ struct OnboardingSummary: View {
     private func row(_ title: String, icon: String, value: String,
                      step: OnboardingStep) -> some View
     {
-        Button { store.send(.editTapped(step), animation: .smooth(duration: 0.4)) } label: {
+        Button {
+            store.send(.editTapped(step), animation: .smooth(duration: 0.4))
+        } label: {
             HStack(spacing: Spacing.md) {
                 Image(icon)
                     .resizable()

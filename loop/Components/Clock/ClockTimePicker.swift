@@ -76,8 +76,12 @@ struct ClockTimePicker: View {
     }
 
     private func setTime(hour: Int, minute: Int) {
-        guard let date = calendar
-            .date(bySettingHour: hour, minute: minute, second: 0, of: selection)
+        guard let date = calendar.date(
+            bySettingHour: hour,
+            minute: minute,
+            second: 0,
+            of: selection
+        )
         else {
             return
         }
@@ -86,9 +90,10 @@ struct ClockTimePicker: View {
 }
 
 #Preview("Two-circle clock") {
-    @Previewable @State var time = Calendar.current.date(
-        bySettingHour: 10, minute: 50, second: 0, of: .now
-    ) ?? .now
+    @Previewable @State var time =
+        Calendar.current.date(
+            bySettingHour: 10, minute: 50, second: 0, of: .now
+        ) ?? .now
 
     ClockTimePicker(selection: $time)
         .frame(height: 560)
