@@ -1,4 +1,5 @@
 import Foundation
+import ComposableArchitecture
 
 // MARK: - Requests
 
@@ -9,7 +10,7 @@ nonisolated struct UpdateTaskPoolRequest: Codable, Equatable, Sendable {
 
 // MARK: - Responses
 
-nonisolated struct ServerTask: Decodable, Equatable, Identifiable, Sendable {
+nonisolated struct ServerTask: Codable, Equatable, Identifiable, Sendable {
     let id: Int
     let slug: String
     let name: String

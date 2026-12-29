@@ -107,6 +107,10 @@ struct AppFeature {
                 )
                 state.route = state.onboarding.isCompleted ? .root : .onboarding
                 if state.route == .root { saveUser(response.user) }
+                
+                if let owner = state.root.alarms.saved.userID, owner != response.user.id {
+                    state.morningLock.$tasks.withLock { $0 = MorningTasks() }
+                }
 
                 let userID = response.user.id
                 let previousAlarms = state.root.alarms.$saved.withLock { saved -> [Alarm] in
@@ -179,6 +183,12 @@ struct AppFeature {
 
             case .root(.delegate(.unauthorized)), .onboarding(.delegate(.unauthorized)):
                 return .send(.auth(.sessionExpired))
+            
+            
+            case let .root(.tasks(.tasksLoaded(_, pool: pool))), let .root(.tasks(.poolUpdated(pool))):
+                state.morningLock.$tasks.withLock { $0.pool = pool }
+                return .none
+
 
             case .auth, .onboarding, .root, .morningLock:
                 return .none
@@ -201,8 +211,10 @@ struct AppFeature {
         state.user = nil
         state.userError = nil
         state.onboarding = OnboardingFeature.State()
-        // An expired session keeps the alarms, so they still ring.
+  
         if removesAlarms { state.root.alarms.$saved.withLock { $0 = SavedAlarms() } }
+        if removesAlarms { state.morningLock.$tasks.withLock { $0 = MorningTasks() } }
+        
         state.root = RootFeature.State()
 
         return .merge(

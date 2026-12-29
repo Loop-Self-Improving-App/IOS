@@ -11,11 +11,11 @@ import Foundation
 struct MorningLockFeature {
     @ObservableState
     struct State: Equatable {
-        /// Saved on the phone, so a restart doesn't lose the lock. Set means locked.
+        @Shared(.morningTasks) var tasks
         @Shared(.appStorage("morning-lock-ends-at")) var endsAt: Date?
         @Shared(.appStorage("morning-lock-started-at")) var startedAt: Date?
-        /// 0 when whole categories are locked, since those can't be counted.
         @Shared(.appStorage("morning-lock-app-count")) var appCount = 0
+        
         var isUnlocking = false
         var errorMessage: String?
     }
@@ -48,6 +48,7 @@ struct MorningLockFeature {
                 state.$startedAt.withLock { $0 = startedAt }
                 state.$appCount.withLock { $0 = selection.appCount }
                 state.$endsAt.withLock { $0 = endsAt }
+                state.$tasks.withLock { $0.today = $0.pool.filter(\.isActive).randomElement()}
                 
                 return .run { send in
                     do {

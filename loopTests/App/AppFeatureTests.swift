@@ -646,6 +646,7 @@ struct AppFeatureTests {
             $0.root.tasks.isLoading = false
             $0.root.tasks.tasks = [task]
             $0.root.tasks.pool = [task]
+            $0.morningLock.$tasks.withLock { $0.pool = [task] }
         }
     }
     
