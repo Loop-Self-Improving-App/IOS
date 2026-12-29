@@ -18,10 +18,10 @@ struct MorningLockFeatureTests {
         return state
     }
     
-    private func task(id: Int, isActive: Bool = true) -> ServerTask {
+    private func task(id: Int, isActive: Bool = true, target: Int = 1) -> ServerTask {
         ServerTask(
             id: id, slug: "task-\(id)", name: "Task \(id)", summary: "", description: "",
-            assetKey: "", verificationType: "timer", defaultTarget: 1, targetUnit: "minutes",
+            assetKey: "", verificationType: "timer", defaultTarget: target, targetUnit: "seconds",
             isActive: isActive, sortOrder: id, createdAt: Date(timeIntervalSince1970: 0)
         )
     }
@@ -103,5 +103,45 @@ struct MorningLockFeatureTests {
 
         for _ in 1 ... 10 { await store.send(.lock(selection, .thirty)) }
         #expect(store.state.tasks.today == picked)
+    }
+
+    @Test func finishingTheTimerUnlocksTheApps() async {
+        let clock = TestClock()
+        let stretch = task(id: 1)
+        var state = lockedState()
+        state.$tasks = Shared(value: MorningTasks(pool: [stretch], today: stretch))
+        let store = TestStore(initialState: state) {
+            MorningLockFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+            $0[AppBlockingClient.self].unlock = {}
+        }
+
+        // The unlock changes shared values before the earlier steps are checked.
+        store.exhaustivity = .off
+
+        await store.send(.startTaskTapped)
+        #expect(store.state.activeTask?.task == stretch)
+        await store.send(.activeTask(.startTimer))
+        await clock.advance(by: .seconds(1))
+        await store.receive(.unlocked)
+        #expect(store.state.endsAt == nil)
+        #expect(store.state.activeTask == nil)
+    }
+
+    @Test func leavingTheAppPausesTheTimer() async {
+        let clock = TestClock()
+        var stretch = MorningTaskFeature.State(task: task(id: 1, target: 10))
+        stretch.progress = 4
+        let store = TestStore(initialState: stretch) {
+            MorningTaskFeature()
+        } withDependencies: {
+            $0.continuousClock = clock
+        }
+
+        let timer = await store.send(.startTimer)
+        await timer.cancel()
+        await clock.advance(by: .seconds(60))
+        #expect(store.state.progress == 4)
     }
 }
