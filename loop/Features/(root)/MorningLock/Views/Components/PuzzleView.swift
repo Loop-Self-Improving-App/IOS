@@ -4,8 +4,6 @@ import SwiftUI
 struct PuzzleView: View {
     let store: StoreOf<MorningTaskFeature>
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         HStack(spacing: 6) {
             ForEach(0 ..< store.task.defaultTarget, id: \.self) { index in
@@ -24,32 +22,29 @@ struct PuzzleView: View {
         .accessibilityElement()
         .accessibilityLabel("\(store.progress) of \(store.task.defaultTarget) solved")
 
-        ZStack {
-            if let puzzle = store.puzzle {
-                question(puzzle)
-                    .id(puzzle)
-                    .transition(SlideTransition(reduceMotion: reduceMotion))
-            }
-        }
-        .animation(.smooth(duration: 0.3), value: store.puzzle)
-    }
+        if let puzzle = store.puzzle {
+            // The numbers roll to the next puzzle; the buttons stay where they are.
+            VStack(alignment: .leading, spacing: Spacing.xxl) {
+                Text("\(puzzle.left) × \(puzzle.right) = ?")
+                    .font(.system(size: 52, weight: .semibold))
+                    .monospacedDigit()
 
-    private func question(_ puzzle: Puzzle) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xxl) {
-            Text("\(puzzle.left) × \(puzzle.right) = ?")
-                .font(.system(size: 52, weight: .semibold))
-
-            LazyVGrid(
-                columns: [GridItem(spacing: Spacing.sm), GridItem()],
-                spacing: Spacing.sm
-            ) {
-                ForEach(puzzle.answers, id: \.self) { answer in
-                    Button { store.send(.answerTapped(answer)) } label: {
-                        Text("\(answer)").frame(height: 32)
+                LazyVGrid(
+                    columns: [GridItem(spacing: Spacing.sm), GridItem()],
+                    spacing: Spacing.sm
+                ) {
+                    ForEach(puzzle.answers.indices, id: \.self) { index in
+                        Button { store.send(.answerTapped(puzzle.answers[index])) } label: {
+                            Text("\(puzzle.answers[index])")
+                                .monospacedDigit()
+                                .frame(height: 32)
+                        }
+                        .buttonStyle(.app(tint: .black, foreground: .white))
                     }
-                    .buttonStyle(.app(tint: .black, foreground: .white))
                 }
             }
+            .contentTransition(.numericText())
+            .animation(.smooth(duration: 0.4), value: puzzle)
         }
     }
 }

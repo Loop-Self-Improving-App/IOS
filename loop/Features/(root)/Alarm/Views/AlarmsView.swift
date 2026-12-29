@@ -10,6 +10,8 @@ import SwiftUI
 
 struct AlarmsView: View {
     let store: StoreOf<AlarmsFeature>
+    /// The editor grows out of the plus button or the tapped alarm.
+    let namespace: Namespace.ID
     let onAdd: () -> Void
 
     var body: some View {
@@ -22,6 +24,7 @@ struct AlarmsView: View {
                     }
                     .tint(.textPrimary)
                 }
+                .matchedTransitionSource(id: "new", in: namespace)
             }
             .task { store.send(.sync) }
             .refreshable { await store.send(.sync).finish() }
@@ -75,6 +78,9 @@ struct AlarmsView: View {
                             set: { store.send(.enabledToggled(id: alarm.id, isOn: $0)) }
                         )
                     )
+                    .matchedTransitionSource(id: alarm.id.uuidString, in: namespace) {
+                        $0.clipShape(.rect(cornerRadius: 28))
+                    }
                     .listRowInsets(
                         EdgeInsets(top: 0, leading: Spacing.lg, bottom: 0, trailing: Spacing.lg)
                     )
@@ -100,6 +106,7 @@ struct AlarmsView: View {
 }
 
 #Preview {
+    @Previewable @Namespace var namespace
     @Shared(.savedAlarms) var saved = SavedAlarms(
         alarms: [
             Alarm(
@@ -118,6 +125,10 @@ struct AlarmsView: View {
     )
 
     NavigationStack {
-        AlarmsView(store: Store(initialState: AlarmsFeature.State()) { AlarmsFeature() }, onAdd: {})
+        AlarmsView(
+            store: Store(initialState: AlarmsFeature.State()) { AlarmsFeature() },
+            namespace: namespace,
+            onAdd: {}
+        )
     }
 }

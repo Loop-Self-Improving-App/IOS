@@ -13,6 +13,8 @@ struct MorningTaskFeature {
         let task: ServerTask
         var progress = 0
         var puzzle: Puzzle?
+
+        var isFinished: Bool { progress >= task.defaultTarget }
     }
 
     enum Action: Equatable {

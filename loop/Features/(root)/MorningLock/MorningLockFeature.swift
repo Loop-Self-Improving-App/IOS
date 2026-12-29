@@ -19,6 +19,10 @@ struct MorningLockFeature {
         var isUnlocking = false
         var errorMessage: String?
         var activeTask: MorningTaskFeature.State?
+        /// Keeps the screen up for a moment to show that the apps are unlocked.
+        var showsUnlocked = false
+
+        var isPresented: Bool { endsAt != nil || showsUnlocked }
     }
     
     enum Action: Equatable {
@@ -29,6 +33,7 @@ struct MorningLockFeature {
         
         case unlocked
         case unlockFailed
+        case unlockedShown
 
         case startTaskTapped
         case activeTask(MorningTaskFeature.Action)
@@ -36,6 +41,7 @@ struct MorningLockFeature {
     
     @Dependency(AppBlockingClient.self) var appBlockingClient
     @Dependency(\.date.now) var now
+    @Dependency(\.continuousClock) var clock
     
     var body: some Reducer<State, Action> {
         Reduce { state, action in
@@ -49,6 +55,8 @@ struct MorningLockFeature {
                 let endsAt = startedAt.addingTimeInterval(TimeInterval(duration.rawValue * 60))
                 
                 state.errorMessage = nil
+                state.activeTask = nil
+                state.showsUnlocked = false
                 state.$startedAt.withLock { $0 = startedAt }
                 state.$appCount.withLock { $0 = selection.appCount }
                 state.$endsAt.withLock { $0 = endsAt }
@@ -85,7 +93,16 @@ struct MorningLockFeature {
             case .unlocked:
                 state.isUnlocking = false
                 state.$endsAt.withLock { $0 = nil }
-                state.activeTask = nil
+                // The task stays until the next lock, so it doesn't vanish while the screen fades.
+                guard state.activeTask?.isFinished == true else { return .none }
+                state.showsUnlocked = true
+                return .run { [clock] send in
+                    try await clock.sleep(for: .seconds(2))
+                    await send(.unlockedShown)
+                }
+
+            case .unlockedShown:
+                state.showsUnlocked = false
                 return .none
                 
             case .unlockFailed:

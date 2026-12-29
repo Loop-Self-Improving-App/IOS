@@ -27,28 +27,58 @@ struct MorningLockView: View {
     
     private var taskName: String { store.tasks.today?.name ?? "your wake-up task" }
 
+    /// The task is done and the apps are free.
+    private var isUnlocked: Bool { store.activeTask?.isFinished == true && store.endsAt == nil }
 
     var body: some View {
         ZStack {
-            if let task = store.scope(state: \.activeTask, action: \.activeTask) {
+            if store.endsAt != nil {
+                lockScreen
+                    .accessibilityHidden(store.activeTask != nil)
+                    .transition(.opacity)
+            }
+
+            orangeFill
+
+            if isUnlocked {
+                UnlockedView().transition(.blurReplace)
+            } else if let task = store.scope(state: \.activeTask, action: \.activeTask) {
                 MorningTaskView(store: task, errorMessage: store.errorMessage) {
                     isUnlockPresented = true
                 }
-                .transition(SlideTransition(reduceMotion: reduceMotion))
-            } else if store.endsAt != nil {
-                lockScreen
-                    .transition(SlideTransition(reduceMotion: reduceMotion))
+                // Waits a moment, so the orange is there before the task.
+                .transition(
+                    BlurReplaceTransition(configuration: .downUp)
+                        .animation(.smooth(duration: 0.4).delay(0.15))
+                )
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(store.activeTask == nil ? Color.backgroundPrimary : .taskBackground)
-        .animation(.smooth(duration: 0.3), value: store.activeTask == nil)
+        .background(.backgroundPrimary)
+        .animation(.smooth(duration: 0.5), value: store.activeTask == nil)
+        .animation(.smooth(duration: 0.5), value: isUnlocked)
         .alert("Unlock your apps?", isPresented: $isUnlockPresented) {
             Button("Unlock", role: .destructive) { store.send(.emergencyUnlockTapped) }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This ends your morning lock without finishing your task.")
         }
+    }
+
+    /// Grows from the middle over the lock screen until it fills everything.
+    private var orangeFill: some View {
+        GeometryReader { geometry in
+            let isFull = store.activeTask != nil
+            let diameter = hypot(geometry.size.width, geometry.size.height)
+            Circle()
+                .fill(.taskBackground)
+                .frame(width: diameter, height: diameter)
+                .scaleEffect(isFull || reduceMotion ? 1 : 0.001)
+                .opacity(isFull || !reduceMotion ? 1 : 0)
+                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+                .allowsHitTesting(isFull)
+        }
+        .ignoresSafeArea()
     }
 
     private var lockScreen: some View {

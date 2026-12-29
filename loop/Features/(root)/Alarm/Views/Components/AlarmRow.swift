@@ -62,3 +62,12 @@ struct AlarmRow: View {
         .accessibilityLabel(alarm.repeatSummary)
     }
 }
+
+#Preview("Alarm row") {
+    @Previewable @State var alarm = Alarm(
+        hour: 6, minute: 30, repeatDays: [.saturday, .sunday], label: "Work"
+    )
+
+    AlarmRow(alarm: alarm, onTap: {}, isOn: $alarm.isEnabled)
+        .padding(Spacing.lg)
+}

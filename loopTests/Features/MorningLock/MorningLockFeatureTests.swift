@@ -128,7 +128,11 @@ struct MorningLockFeatureTests {
         await clock.advance(by: .seconds(1))
         await store.receive(.unlocked)
         #expect(store.state.endsAt == nil)
-        #expect(store.state.activeTask == nil)
+        #expect(store.state.isPresented)
+
+        await clock.advance(by: .seconds(2))
+        await store.receive(.unlockedShown)
+        #expect(!store.state.isPresented)
     }
 
     @Test func leavingTheAppPausesTheTimer() async {

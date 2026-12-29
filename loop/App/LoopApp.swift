@@ -50,7 +50,7 @@ struct AppView: View {
         .tint(.controlTint)
         .overlay {
             ZStack {
-                if store.morningLock.endsAt != nil {
+                if store.morningLock.isPresented {
                     MorningLockView(
                         store: store
                             .scope(state: \.morningLock, action: \.morningLock)
@@ -59,7 +59,7 @@ struct AppView: View {
                     .transition(.opacity)
                 }
             }
-            .animation(.smooth(duration: 0.3), value: store.morningLock.endsAt != nil)
+            .animation(.smooth(duration: 0.3), value: store.morningLock.isPresented)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.onboarding(.syncPending)) }
