@@ -10,7 +10,7 @@ import SwiftUI
 /// Covers the app while the chosen apps are locked.
 struct MorningLockView: View {
     let store: StoreOf<MorningLockFeature>
-
+    
     @State private var isUnlockPresented = false
 
     private var endsAt: Date { store.endsAt ?? .now }
@@ -23,12 +23,15 @@ struct MorningLockView: View {
         default: "\(store.appCount) apps are locked"
         }
     }
+    
+    private var taskName: String { store.tasks.today?.name ?? "your wake-up task" }
+
 
     var body: some View {
         PermissionScreen(
             title: title,
             description: store.errorMessage
-                ?? "Finish your wake-up task to unlock them, or wait until \(endTime).",
+                ?? "Finish \(taskName) to unlock them, or wait until \(endTime).",
             primaryTitle: "Start task",
             secondaryTitle: "Emergency unlock",
             isPrimaryEnabled: false, // Turned on once wake-up tasks exist (KAN-82).

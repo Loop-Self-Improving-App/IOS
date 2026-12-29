@@ -54,6 +54,7 @@ struct RootView: View {
             }
             #endif
         }
+        .task { store.send(.tasks(.task)) }
         .onChange(of: scenePhase) { _, phase in
             if phase != .inactive { store.send(.alarms(.sync)) }
         }

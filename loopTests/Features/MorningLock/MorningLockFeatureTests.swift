@@ -17,6 +17,14 @@ struct MorningLockFeatureTests {
         state.$endsAt = Shared<Date?>(value: Date(timeIntervalSince1970: 1800))
         return state
     }
+    
+    private func task(id: Int, isActive: Bool = true) -> ServerTask {
+        ServerTask(
+            id: id, slug: "task-\(id)", name: "Task \(id)", summary: "", description: "",
+            assetKey: "", verificationType: "timer", defaultTarget: 1, targetUnit: "minutes",
+            isActive: isActive, sortOrder: id, createdAt: Date(timeIntervalSince1970: 0)
+        )
+    }
 
     @Test func theLockLastsForTheChosenTime() async {
         let now = Date(timeIntervalSince1970: 0)
@@ -72,5 +80,28 @@ struct MorningLockFeatureTests {
             $0.errorMessage = "Could not unlock your apps. Please try again."
         }
         #expect(store.state.endsAt != nil)
+    }
+
+    @Test func theTaskComesFromThePoolAndStaysTheSame() async throws {
+        var state = MorningLockFeature.State()
+        state.$endsAt = Shared<Date?>(value: nil)
+        state.$tasks = Shared(
+            value: MorningTasks(pool: [task(id: 1, isActive: false), task(id: 2), task(id: 3)])
+        )
+        let store = TestStore(initialState: state) {
+            MorningLockFeature()
+        } withDependencies: {
+            $0.date.now = Date(timeIntervalSince1970: 0)
+            $0[AppBlockingClient.self].lock = { _ in }
+        }
+        store.exhaustivity = .off
+        let selection = AppSelection(encodedSelection: Data())
+
+        await store.send(.lock(selection, .thirty))
+        let picked = try #require(store.state.tasks.today)
+        #expect([2, 3].contains(picked.id))
+
+        for _ in 1 ... 10 { await store.send(.lock(selection, .thirty)) }
+        #expect(store.state.tasks.today == picked)
     }
 }
