@@ -19,7 +19,10 @@ struct AppBlockingView: View {
                         } else {
                             // Fade the top edge only; the bottom holds the picker's search field.
                             LinearGradient(
-                                stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.03)],
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black, location: 0.03),
+                                ],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )

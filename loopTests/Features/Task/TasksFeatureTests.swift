@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct TasksFeatureTests {
@@ -11,7 +11,8 @@ struct TasksFeatureTests {
         let hidden = task(id: 3, order: 0, isActive: false)
         let response = [second, hidden, first]
         let calls = LockIsolated(0)
-        let store = TestStore(initialState: TasksFeature.State()) { TasksFeature() } withDependencies: {
+        let store = TestStore(initialState: TasksFeature.State()) { TasksFeature()
+        } withDependencies: {
             $0[TasksAPI.self].list = { calls.withValue { $0 += 1 }; return response }
             $0[TasksAPI.self].getPool = { [second] }
         }
@@ -31,7 +32,11 @@ struct TasksFeatureTests {
         let original = task(id: 1, order: 1)
         let added = task(id: 2, order: 2)
         let calls = LockIsolated(0)
-        let store = TestStore(initialState: TasksFeature.State(tasks: [original], pool: [original], hasLoaded: true)) {
+        let store = TestStore(initialState: TasksFeature.State(
+            tasks: [original],
+            pool: [original],
+            hasLoaded: true
+        )) {
             TasksFeature()
         } withDependencies: {
             $0[TasksAPI.self].list = { [original, added] }
@@ -60,7 +65,11 @@ struct TasksFeatureTests {
         let second = task(id: 2, order: 2)
         let requests = LockIsolated<[UpdateTaskPoolRequest]>([])
         let clock = TestClock()
-        let store = TestStore(initialState: TasksFeature.State(tasks: [first, second], pool: [first, second], hasLoaded: true)) {
+        let store = TestStore(initialState: TasksFeature.State(
+            tasks: [first, second],
+            pool: [first, second],
+            hasLoaded: true
+        )) {
             TasksFeature()
         } withDependencies: {
             $0[TasksAPI.self].updatePool = { request in
@@ -71,7 +80,8 @@ struct TasksFeatureTests {
         }
         await store.send(.taskPresented(first)) { $0.presentedTask = first }
         await store.send(.togglePoolMembership(first.id)) { $0.isSavingPool = true }
-        await store.send(.togglePoolMembership(second.id)) // A second mutation waits for the current one.
+        await store
+            .send(.togglePoolMembership(second.id)) // A second mutation waits for the current one.
         #expect(store.state.selectedTaskIDs == [1, 2])
         await clock.advance(by: .seconds(1))
         await store.receive(.poolUpdated([second])) {
@@ -85,7 +95,11 @@ struct TasksFeatureTests {
     @Test func addingAnUnselectedTaskPreservesExistingSelections() async {
         let first = task(id: 1, order: 1)
         let second = task(id: 2, order: 2)
-        let store = TestStore(initialState: TasksFeature.State(tasks: [first, second], pool: [first], hasLoaded: true)) {
+        let store = TestStore(initialState: TasksFeature.State(
+            tasks: [first, second],
+            pool: [first],
+            hasLoaded: true
+        )) {
             TasksFeature()
         } withDependencies: {
             $0[TasksAPI.self].updatePool = { request in
@@ -94,15 +108,25 @@ struct TasksFeatureTests {
             }
         }
         await store.send(.togglePoolMembership(2)) { $0.isSavingPool = true }
-        await store.receive(.poolUpdated([first, second])) { $0.pool = [first, second]; $0.isSavingPool = false }
+        await store
+            .receive(.poolUpdated([first, second])) {
+                $0.pool = [first, second]; $0.isSavingPool = false
+            }
     }
 
     @Test func failedSavesKeepThePoolAndSheetForRetry() async {
         let first = task(id: 1, order: 1)
         let second = task(id: 2, order: 2)
-        let store = TestStore(initialState: TasksFeature.State(tasks: [first, second], pool: [first, second], presentedTask: first, hasLoaded: true)) {
+        let store = TestStore(initialState: TasksFeature.State(
+            tasks: [first, second],
+            pool: [first, second],
+            presentedTask: first,
+            hasLoaded: true
+        )) {
             TasksFeature()
-        } withDependencies: { $0[TasksAPI.self].updatePool = { _ in throw URLError(.notConnectedToInternet) } }
+        } withDependencies: {
+            $0[TasksAPI.self].updatePool = { _ in throw URLError(.notConnectedToInternet) }
+        }
         await store.send(.togglePoolMembership(1)) { $0.isSavingPool = true }
         await store.receive(.poolUpdateFailed) {
             $0.isSavingPool = false
@@ -114,7 +138,8 @@ struct TasksFeatureTests {
 
     @Test func theLastTaskCannotBeRemovedAndInactiveSelectionsRemainVisible() async {
         let inactive = task(id: 1, order: 1, isActive: false)
-        let store = TestStore(initialState: TasksFeature.State()) { TasksFeature() } withDependencies: {
+        let store = TestStore(initialState: TasksFeature.State()) { TasksFeature()
+        } withDependencies: {
             $0[TasksAPI.self].list = { [inactive] }
             $0[TasksAPI.self].getPool = { [inactive] }
         }
@@ -122,11 +147,15 @@ struct TasksFeatureTests {
         await store.receive(.tasksLoaded([inactive], pool: [inactive])) {
             $0.isLoading = false; $0.hasLoaded = true; $0.tasks = [inactive]; $0.pool = [inactive]
         }
-        await store.send(.togglePoolMembership(1)) { $0.poolErrorMessage = "Keep at least one task selected." }
+        await store
+            .send(.togglePoolMembership(1)) {
+                $0.poolErrorMessage = "Keep at least one task selected."
+            }
     }
 
     @Test func expiredSessionIsForwardedToTheApp() async {
-        let store = TestStore(initialState: RootFeature.State()) { RootFeature() } withDependencies: {
+        let store = TestStore(initialState: RootFeature.State()) { RootFeature()
+        } withDependencies: {
             $0[TasksAPI.self].list = { throw APIClient.Failure.unauthorized }
             $0[TasksAPI.self].getPool = { [] }
         }
@@ -139,7 +168,11 @@ struct TasksFeatureTests {
         let first = task(id: 1, order: 1)
         let second = task(id: 2, order: 2)
         var state = RootFeature.State()
-        state.tasks = TasksFeature.State(tasks: [first, second], pool: [first, second], hasLoaded: true)
+        state.tasks = TasksFeature.State(
+            tasks: [first, second],
+            pool: [first, second],
+            hasLoaded: true
+        )
         let store = TestStore(initialState: state) { RootFeature() } withDependencies: {
             $0[TasksAPI.self].updatePool = { _ in throw APIClient.Failure.unauthorized }
         }
@@ -150,6 +183,19 @@ struct TasksFeatureTests {
     }
 
     private func task(id: Int, order: Int, isActive: Bool = true) -> ServerTask {
-        ServerTask(id: id, slug: "task-\(id)", name: "Task \(id)", summary: "Walk 20 steps", description: "Walk 20 steps with your phone. Reach the step goal to unlock your apps.", assetKey: "TaskGetUp.png", verificationType: "step_count", defaultTarget: 20, targetUnit: "steps", isActive: isActive, sortOrder: order, createdAt: Date(timeIntervalSince1970: 0))
+        ServerTask(
+            id: id,
+            slug: "task-\(id)",
+            name: "Task \(id)",
+            summary: "Walk 20 steps",
+            description: "Walk 20 steps with your phone. Reach the step goal to unlock your apps.",
+            assetKey: "TaskGetUp.png",
+            verificationType: "step_count",
+            defaultTarget: 20,
+            targetUnit: "steps",
+            isActive: isActive,
+            sortOrder: order,
+            createdAt: Date(timeIntervalSince1970: 0)
+        )
     }
 }

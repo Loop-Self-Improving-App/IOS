@@ -16,7 +16,8 @@ struct QuestionsView: View {
         if case let .time(answerHour, answerMinute) = store.answers[question.id] {
             (hour, minute) = (answerHour, answerMinute)
         }
-        return Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
+        return Calendar.current
+            .date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
     }
 
     var body: some View {
@@ -26,9 +27,11 @@ struct QuestionsView: View {
                 .padding(.horizontal, -Spacing.lg)
                 .accessibilityLabel(question.heading)
                 .onAppear {
-                    // Record the default time so the question can be answered without touching the clock.
+                    // Record the default time so the question can be answered without touching the
+                    // clock.
                     if store.answers[question.id] == nil { select(selectedTime) }
                 }
+
         case let .single(options):
             optionList(options)
         }

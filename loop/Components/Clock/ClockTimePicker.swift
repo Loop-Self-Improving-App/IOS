@@ -55,8 +55,13 @@ struct ClockTimePicker: View {
             )
 
             HStack(spacing: Spacing.lg) {
-                ClockWheel(value: hours, values: Array(0..<24), label: "Hours, 24-hour clock")
-                ClockWheel(value: minutes, values: Array(0..<60), label: "Minutes", isMirrored: true)
+                ClockWheel(value: hours, values: Array(0 ..< 24), label: "Hours, 24-hour clock")
+                ClockWheel(
+                    value: minutes,
+                    values: Array(0 ..< 60),
+                    label: "Minutes",
+                    isMirrored: true
+                )
             }
             .overlay {
                 // Sits in the gap, level with the selected numbers and matching them.
@@ -71,7 +76,9 @@ struct ClockTimePicker: View {
     }
 
     private func setTime(hour: Int, minute: Int) {
-        guard let date = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: selection) else {
+        guard let date = calendar
+            .date(bySettingHour: hour, minute: minute, second: 0, of: selection)
+        else {
             return
         }
         selection = date

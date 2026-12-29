@@ -29,7 +29,7 @@ struct OnboardingFeature {
 
     @ObservableState
     struct State: Equatable {
-        // Identity
+        /// Identity
         var userID: Int?
 
         // Navigation
@@ -37,10 +37,10 @@ struct OnboardingFeature {
         var step = OnboardingStep.questions
         var isNavigatingBack = false
 
-        // Questions
+        /// Questions
         var answers: [String: QuestionAnswer] = [:]
 
-        // Morning app lock
+        /// Morning app lock
         var morningWindowMin: MorningLockDuration?
 
         // Wake-up tasks
@@ -77,14 +77,14 @@ struct OnboardingFeature {
     // MARK: - Actions
 
     enum Action: Equatable {
-        // Lifecycle
+        /// Lifecycle
         case task
 
         // Questions
         case singleAnswerSelected(String)
         case timeAnswerSelected(hour: Int, minute: Int)
 
-        // Morning app lock
+        /// Morning app lock
         case morningWindowSelected(MorningLockDuration)
 
         // Wake-up tasks
@@ -111,7 +111,7 @@ struct OnboardingFeature {
         case syncSucceeded(SyncOperation)
         case syncFailed
 
-        // Parent communication
+        /// Parent communication
         case delegate(Delegate)
 
         enum Delegate: Equatable {
@@ -166,7 +166,7 @@ struct OnboardingFeature {
                         await send(.connectivityChanged(isConnected))
                     }
                 }
-                    .cancellable(id: CancelID.connectivity, cancelInFlight: true)
+                .cancellable(id: CancelID.connectivity, cancelInFlight: true)
             )
 
         // Questions
@@ -234,23 +234,31 @@ struct OnboardingFeature {
             case .questions where state.questionIndex < Question.all.count - 1:
                 state.questionIndex += 1
                 return .none
+
             case .questions:
                 // Start the alarm at the workday wake-up time, unless the alarm was already set.
-                if !state.alarm.hasInitializedTime, case let .time(hour, minute) = state.answers[Question.wakeTimeID] {
+                if !state.alarm.hasInitializedTime,
+                   case let .time(hour, minute) = state.answers[Question.wakeTimeID]
+                {
                     state.alarm.alarm.hour = hour
                     state.alarm.alarm.minute = minute
                     state.alarm.hasInitializedTime = true
                 }
+
             case .alarm:
                 return .send(.alarm(.saveTapped))
+
             case .apps:
                 guard state.appBlocking.authorizationStatus == .authorized,
                       state.appBlocking.errorMessage == nil else { return .none }
+
             case .morningWindow:
                 // Continuing confirms the dial's initial 30-minute choice too.
                 if state.morningWindowMin == nil { state.morningWindowMin = .thirty }
+
             case .tasks:
                 guard !state.selectedTaskIDs.isEmpty else { return .none }
+
             case .summary:
                 return .none
             }
@@ -334,7 +342,7 @@ struct OnboardingFeature {
 
         return .run { [tasksAPI] send in
             do {
-                await send(.tasksLoaded(try await tasksAPI.list()))
+                try await send(.tasksLoaded(await tasksAPI.list()))
             } catch is CancellationError {
                 return
             } catch {

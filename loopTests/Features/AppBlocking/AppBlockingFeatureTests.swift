@@ -1,13 +1,15 @@
 import ComposableArchitecture
 import FamilyControls
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct AppBlockingFeatureTests {
     @Test func permissionDenialCanBeSkipped() async {
-        let store = TestStore(initialState: AppBlockingFeature.State(authorizationStatus: .requesting)) {
+        let store = TestStore(initialState: AppBlockingFeature
+            .State(authorizationStatus: .requesting))
+        {
             AppBlockingFeature()
         }
 
@@ -30,9 +32,11 @@ struct AppBlockingFeatureTests {
         await store.receive(.authorizationSucceeded(true)) { $0.authorizationStatus = .authorized }
     }
 
-    @Test func selectionIsEncodedForTheDraftAndRestored() async throws {
+    @Test func selectionIsEncodedForTheDraftAndRestored() async {
         let selection = FamilyActivitySelection(includeEntireCategory: true)
-        let store = TestStore(initialState: AppBlockingFeature.State(authorizationStatus: .authorized)) {
+        let store = TestStore(initialState: AppBlockingFeature
+            .State(authorizationStatus: .authorized))
+        {
             AppBlockingFeature()
         }
 
@@ -46,7 +50,8 @@ struct AppBlockingFeatureTests {
     }
 
     @Test func corruptSelectionIsDroppedWithAnError() {
-        let restored = AppBlockingFeature.State.restored(from: AppSelection(encodedSelection: Data("bad".utf8)))
+        let restored = AppBlockingFeature.State
+            .restored(from: AppSelection(encodedSelection: Data("bad".utf8)))
         #expect(restored.savedSelection == nil)
         #expect(restored.errorMessage != nil)
     }

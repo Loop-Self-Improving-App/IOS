@@ -28,8 +28,13 @@ nonisolated struct ClockWheelLayout {
             center = CGPoint(x: width / 2, y: height * 0.55 + radius)
             numberRadius = radius - width * 0.19
             itemExtent = width * 0.28
-            // Match the alarm's half-width wheel, rather than enlarging the type for a full-width dial.
-            fontSize = Self.fontSize(width: max((width - Spacing.lg) / 2, 1), height: height, textScale: textScale)
+            // Match the alarm's half-width wheel, rather than enlarging the type for a full-width
+            // dial.
+            fontSize = Self.fontSize(
+                width: max((width - Spacing.lg) / 2, 1),
+                height: height,
+                textScale: textScale
+            )
         }
     }
 

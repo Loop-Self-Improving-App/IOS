@@ -21,7 +21,9 @@ struct AlarmView: View {
                     secondaryActionTitle: "Skip for Now",
                     primaryAction: {
                         // Coming back to the app refreshes access (scenePhase below).
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
                     },
                     secondaryAction: { store.send(.permissionSkipped) }
                 )
@@ -49,11 +51,15 @@ struct AlarmView: View {
 }
 
 #Preview("Authorized") {
-    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .authorized)) { AlarmFeature() })
-        .safeAreaPadding(.horizontal, Spacing.lg)
+    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .authorized)) {
+        AlarmFeature()
+    })
+    .safeAreaPadding(.horizontal, Spacing.lg)
 }
 
 #Preview("Access off") {
-    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .denied)) { AlarmFeature() })
-        .safeAreaPadding(.horizontal, Spacing.lg)
+    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .denied)) {
+        AlarmFeature()
+    })
+    .safeAreaPadding(.horizontal, Spacing.lg)
 }

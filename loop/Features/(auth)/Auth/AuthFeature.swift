@@ -107,26 +107,32 @@ struct AuthFeature {
                 guard !state.isLoading, state.session != nil else { return .none }
                 state.isLoading = true
                 state.errorMessage = nil
-                return clearSession(state.$savedAlarms, accountDeleted: state.accountDeletionSucceeded)
+                return clearSession(
+                    state.$savedAlarms,
+                    accountDeleted: state.accountDeletionSucceeded
+                )
 
             case .sessionExpired:
                 guard !state.isLoading, state.session != nil else { return .none }
-                
+
                 if state.accountDeletionSucceeded { return .send(.logout) }
                 state.isLoading = true
                 return .run { send in
                     try? await authTokenStore.delete()
                     await send(.sessionResolved(nil))
                 }
-            
+
             case .deleteAccountTapped:
                 guard !state.isLoading, state.session != nil else { return .none }
-                
+
                 state.isLoading = true
                 state.errorMessage = nil
-                
+
                 // A failed local cleanup can be retried after the server account is gone.
-                if state.accountDeletionSucceeded { return clearSession(state.$savedAlarms, accountDeleted: true) }
+                if state.accountDeletionSucceeded { return clearSession(
+                    state.$savedAlarms,
+                    accountDeleted: true
+                ) }
                 return .run { send in
                     do {
                         try await userAPI.deleteUser()
@@ -166,7 +172,9 @@ struct AuthFeature {
         }
     }
 
-    private func clearSession(_ savedAlarms: Shared<SavedAlarms>, accountDeleted: Bool) -> Effect<Action> {
+    private func clearSession(_ savedAlarms: Shared<SavedAlarms>,
+                              accountDeleted: Bool) -> Effect<Action>
+    {
         .run { send in
             do {
                 // Back up unsent alarm changes while still signed in, then silence this phone.

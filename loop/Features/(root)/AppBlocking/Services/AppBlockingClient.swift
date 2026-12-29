@@ -7,14 +7,15 @@ struct AppBlockingClient: Sendable, DependencyKey {
     static let liveValue = Self(
         requestAuthorization: { @MainActor in
             #if DEBUG
-            // Family Controls needs a distribution entitlement; debug builds pretend access was granted.
-            return true
+                // Family Controls needs a distribution entitlement; debug builds pretend access was
+                // granted.
+                return true
             #else
-            let center = AuthorizationCenter.shared
-            if center.authorizationStatus != .approved {
-                try await center.requestAuthorization(for: .individual)
-            }
-            return center.authorizationStatus == .approved
+                let center = AuthorizationCenter.shared
+                if center.authorizationStatus != .approved {
+                    try await center.requestAuthorization(for: .individual)
+                }
+                return center.authorizationStatus == .approved
             #endif
         }
     )

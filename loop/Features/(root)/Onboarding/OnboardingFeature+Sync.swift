@@ -22,14 +22,16 @@ extension OnboardingFeature {
         let selectedSlugs = state.selectedTaskIDs
         let cachedCatalogue = state.tasks
         let poolWasSaved = defaults.bool(forKey: state.storageKey(Self.poolSyncedKey))
-        
+
         return .merge(
             .cancel(id: CancelID.retry),
             .run { send in
                 do {
                     if operation == .complete {
                         if let morningWindow {
-                            _ = try await userAPI.updateUser(UpdateUserRequest(morningWindowMin: morningWindow.rawValue))
+                            _ = try await userAPI
+                                .updateUser(UpdateUserRequest(morningWindowMin: morningWindow
+                                        .rawValue))
                             try Task.checkCancellation()
                         }
                         if !poolWasSaved {
@@ -55,19 +57,22 @@ extension OnboardingFeature {
         )
     }
 
-    private func savePool(_ selectedSlugs: Set<String>, cachedCatalogue: [ServerTask]) async throws {
+    private func savePool(_ selectedSlugs: Set<String>,
+                          cachedCatalogue: [ServerTask]) async throws
+    {
         var catalogue = cachedCatalogue
-        
+
         if !selectedSlugs.isSubset(of: Set(catalogue.map(\.slug))) {
             catalogue = try await tasksAPI.list()
         }
-        
+
         let selected = catalogue.filter { selectedSlugs.contains($0.slug) }
-        
+
         guard !selected.isEmpty, Set(selected.map(\.slug)) == selectedSlugs else {
             throw APIClient.Failure.invalidResponse
         }
-        
-        _ = try await tasksAPI.updatePool(UpdateTaskPoolRequest(taskIds: selected.map(\.id).sorted()))
+
+        _ = try await tasksAPI
+            .updatePool(UpdateTaskPoolRequest(taskIds: selected.map(\.id).sorted()))
     }
 }

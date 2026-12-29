@@ -2,8 +2,8 @@ import ComposableArchitecture
 import Foundation
 import Testing
 
-// URLProtocol's superclass is unchecked Sendable; our only shared state is locked.
-nonisolated final class OnboardingURLProtocol: URLProtocol, @unchecked Sendable {
+/// URLProtocol's superclass is unchecked Sendable; our only shared state is locked.
+final nonisolated class OnboardingURLProtocol: URLProtocol, @unchecked Sendable {
     private static let handlers = LockIsolated<[String: @Sendable (URLRequest) -> Int]>([:])
 
     static func fixture(
@@ -15,7 +15,9 @@ nonisolated final class OnboardingURLProtocol: URLProtocol, @unchecked Sendable 
         handlers.withValue { handlers in
             handlers[host] = { request in
                 onRequest(request)
-                return statusForRequest?(request) ?? (status == 204 && request.url?.path.hasPrefix("/api/v1/onboarding/") == false ? 200 : status)
+                return statusForRequest?(request) ??
+                    (status == 204 && request.url?.path
+                        .hasPrefix("/api/v1/onboarding/") == false ? 200 : status)
             }
         }
         let configuration = URLSessionConfiguration.ephemeral
@@ -48,17 +50,19 @@ nonisolated final class OnboardingURLProtocol: URLProtocol, @unchecked Sendable 
               let host = url.host,
               let handler = Self.handlers.value[host],
               let response = HTTPURLResponse(
-                url: url,
-                statusCode: handler(request),
-                httpVersion: "HTTP/1.1",
-                headerFields: nil
-              ) else {
+                  url: url,
+                  statusCode: handler(request),
+                  httpVersion: "HTTP/1.1",
+                  headerFields: nil
+              )
+        else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if url.path.hasSuffix("users/me") {
-            let settings = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Int] }
+            let settings = request.httpBody
+                .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Int] }
             let minutes = settings?["morningWindowMin"] ?? 30
             let body = Data("""
             {"data":{"id":42,"email":"test@example.com","name":"Test","avatarUrl":"","morningWindowMin":\(minutes),"createdAt":"2026-12-18T08:00:00Z","updatedAt":"2026-12-18T08:00:00Z"}}
@@ -66,7 +70,8 @@ nonisolated final class OnboardingURLProtocol: URLProtocol, @unchecked Sendable 
             client?.urlProtocol(self, didLoad: body)
         }
         if url.path == "/api/v1/tasks" || url.path == "/api/v1/users/me/task-pool" {
-            let body = Data(#"{"data":[{"id":1,"slug":"get-up","name":"Get Up","summary":"Walk 20 steps","description":"Walk 20 steps with your phone. Reach the step goal to unlock your apps.","assetKey":"TaskGetUp.png","verificationType":"step_count","defaultTarget":20,"targetUnit":"steps","isActive":true,"sortOrder":1,"createdAt":"2026-12-18T08:00:00Z"}]}"#.utf8)
+            let body = Data(#"{"data":[{"id":1,"slug":"get-up","name":"Get Up","summary":"Walk 20 steps","description":"Walk 20 steps with your phone. Reach the step goal to unlock your apps.","assetKey":"TaskGetUp.png","verificationType":"step_count","defaultTarget":20,"targetUnit":"steps","isActive":true,"sortOrder":1,"createdAt":"2026-12-18T08:00:00Z"}]}"#
+                .utf8)
             client?.urlProtocol(self, didLoad: body)
         }
         client?.urlProtocolDidFinishLoading(self)

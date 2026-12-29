@@ -9,7 +9,7 @@ struct LoginView: View {
     private let steps = [
         ("01", "Your alarm rings.\nApps you pick lock."),
         ("02", "Do one Wake-up Task:\nwalk, stretch, a puzzle."),
-        ("03", "Apps unlock.\nYour Loop Index moves.")
+        ("03", "Apps unlock.\nYour Loop Index moves."),
     ]
 
     var body: some View {
@@ -34,9 +34,11 @@ struct LoginView: View {
                 Button("Get Started") { showsProviders = true }
                     .buttonStyle(.app)
 
-                Text("By proceeding, you agree to our \(Text("Terms").bold().underline()) and \(Text("Privacy Policy").bold().underline())")
-                    .font(.caption2)
-                    .lineLimit(1)
+                Text(
+                    "By proceeding, you agree to our \(Text("Terms").bold().underline()) and \(Text("Privacy Policy").bold().underline())"
+                )
+                .font(.caption2)
+                .lineLimit(1)
             }
             .padding(.horizontal, Spacing.lg)
         }

@@ -1,5 +1,5 @@
 //
-//  AlarmsFeature.swift
+//  AlarmsFeatureTests.swift
 //  loop
 //
 //  Created by Aleksander Ivanov on 09/12/2026.
@@ -7,8 +7,8 @@
 
 import ComposableArchitecture
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct AlarmsFeatureTests {
@@ -44,7 +44,11 @@ struct AlarmsFeatureTests {
 
     @Test func aFailedBackupStaysQuietAndIsKeptForLater() async {
         let alarm = Alarm()
-        let store = TestStore(initialState: state(SavedAlarms(alarms: [alarm], needsSync: true, isRestored: true))) {
+        let store = TestStore(initialState: state(SavedAlarms(
+            alarms: [alarm],
+            needsSync: true,
+            isRestored: true
+        ))) {
             AlarmsFeature()
         } withDependencies: {
             $0[AlarmScheduler.self].scheduledIDs = { [alarm.id] }
@@ -60,7 +64,10 @@ struct AlarmsFeatureTests {
         let rang = Alarm(label: "Rang")
         let waiting = Alarm(label: "Waiting")
         let repeating = Alarm(repeatDays: [.monday], label: "Repeating")
-        let store = TestStore(initialState: state(SavedAlarms(alarms: [rang, waiting, repeating], isRestored: true))) {
+        let store = TestStore(initialState: state(SavedAlarms(
+            alarms: [rang, waiting, repeating],
+            isRestored: true
+        ))) {
             AlarmsFeature()
         } withDependencies: {
             $0[AlarmScheduler.self].scheduledIDs = { [waiting.id] }

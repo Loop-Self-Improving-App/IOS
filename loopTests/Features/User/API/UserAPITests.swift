@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct UserAPITests {
@@ -24,7 +24,7 @@ struct UserAPITests {
         #expect(request.method == .patch)
         #expect(request.path == "users/me")
         #expect(request.expectedStatus == 200)
-        let sent = try JSONDecoder().decode(UpdateUserRequest.self, from: try #require(request.body))
+        let sent = try JSONDecoder().decode(UpdateUserRequest.self, from: #require(request.body))
         #expect(sent.morningWindowMin == minutes)
     }
 }

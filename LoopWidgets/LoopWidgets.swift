@@ -38,7 +38,7 @@ struct SnoozeCountdown: View {
 
     var body: some View {
         if case let .countdown(countdown) = state.mode {
-            Text(timerInterval: countdown.startDate...countdown.fireDate, countsDown: true)
+            Text(timerInterval: countdown.startDate ... countdown.fireDate, countsDown: true)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
         }

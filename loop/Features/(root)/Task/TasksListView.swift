@@ -25,10 +25,17 @@ struct TasksListView: View {
                                 .multilineTextAlignment(.center)
                         }
                         if store.tasks.isEmpty {
-                            ContentUnavailableView("No tasks available", image: "IconAppTasks", description: Text("Your wake-up tasks will appear here."))
+                            ContentUnavailableView(
+                                "No tasks available",
+                                image: "IconAppTasks",
+                                description: Text("Your wake-up tasks will appear here.")
+                            )
                         }
                         ForEach(store.tasks) { task in
-                            TaskRowView(task: task, isSelected: store.selectedTaskIDs.contains(task.id)) {
+                            TaskRowView(
+                                task: task,
+                                isSelected: store.selectedTaskIDs.contains(task.id)
+                            ) {
                                 store.send(.taskPresented(task))
                             }
                         }

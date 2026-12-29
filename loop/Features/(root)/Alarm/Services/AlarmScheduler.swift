@@ -19,10 +19,11 @@ struct AlarmScheduler: Sendable, DependencyKey {
             PermissionStatus(AlarmManager.shared.authorizationState)
         },
         requestAuthorization: {
-            (try? await AlarmManager.shared.requestAuthorization()).map(PermissionStatus.init) ?? .denied
+            (try? await AlarmManager.shared.requestAuthorization())
+                .map(PermissionStatus.init) ?? .denied
         },
         scheduledIDs: {
-            Set(try AlarmManager.shared.alarms.map(\.id))
+            try Set(AlarmManager.shared.alarms.map(\.id))
         },
         schedule: { alarm in
             let manager = AlarmManager.shared
@@ -53,8 +54,14 @@ struct AlarmScheduler: Sendable, DependencyKey {
     )
 
     static let testValue = Self(
-        authorizationStatus: unimplemented("AlarmScheduler.authorizationStatus", placeholder: .unknown),
-        requestAuthorization: unimplemented("AlarmScheduler.requestAuthorization", placeholder: .denied),
+        authorizationStatus: unimplemented(
+            "AlarmScheduler.authorizationStatus",
+            placeholder: .unknown
+        ),
+        requestAuthorization: unimplemented(
+            "AlarmScheduler.requestAuthorization",
+            placeholder: .denied
+        ),
         scheduledIDs: unimplemented("AlarmScheduler.scheduledIDs"),
         schedule: unimplemented("AlarmScheduler.schedule"),
         cancel: unimplemented("AlarmScheduler.cancel"),
@@ -62,7 +69,9 @@ struct AlarmScheduler: Sendable, DependencyKey {
     )
 }
 
-private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmConfiguration<LoopAlarmMetadata> {
+private nonisolated func configuration(for alarm: Alarm) -> AlarmManager
+    .AlarmConfiguration<LoopAlarmMetadata>
+{
     let weekdays: [Locale.Weekday] = AlarmWeekday.allCases
         .filter { alarm.repeatDays.contains($0) }
         .map(localeWeekday)
@@ -88,7 +97,6 @@ private nonisolated func configuration(for alarm: Alarm) -> AlarmManager.AlarmCo
         alert = AlarmPresentation.Alert(title: title)
         countdown = nil
     }
-    
 
     return AlarmManager.AlarmConfiguration<LoopAlarmMetadata>(
         countdownDuration: countdown,

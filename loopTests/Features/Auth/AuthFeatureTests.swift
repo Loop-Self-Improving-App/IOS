@@ -1,6 +1,6 @@
 import ComposableArchitecture
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct AuthFeatureTests {
@@ -155,7 +155,11 @@ struct AuthFeatureTests {
 
     private func stateWithUnsentAlarm() -> AuthFeature.State {
         var state = AuthFeature.State(session: AuthSession(token: "saved-token"))
-        state.$savedAlarms = Shared(value: SavedAlarms(alarms: [Alarm()], needsSync: true, isRestored: true))
+        state.$savedAlarms = Shared(value: SavedAlarms(
+            alarms: [Alarm()],
+            needsSync: true,
+            isRestored: true
+        ))
         return state
     }
 
@@ -231,7 +235,9 @@ struct AuthFeatureTests {
 
     @Test func deletingTheAccountCancelsAlarmsAndSignsOut() async {
         let steps = LockIsolated<[String]>([])
-        let store = TestStore(initialState: AuthFeature.State(session: AuthSession(token: "token"))) {
+        let store = TestStore(initialState: AuthFeature
+            .State(session: AuthSession(token: "token")))
+        {
             AuthFeature()
         } withDependencies: {
             $0[UserAPI.self].deleteUser = { steps.withValue { $0.append("account") } }
@@ -253,7 +259,9 @@ struct AuthFeatureTests {
     @Test func deletionCleanupRetryDoesNotDeleteTheAccountAgain() async {
         let deletions = LockIsolated(0)
         let cleanups = LockIsolated(0)
-        let store = TestStore(initialState: AuthFeature.State(session: AuthSession(token: "token"))) {
+        let store = TestStore(initialState: AuthFeature
+            .State(session: AuthSession(token: "token")))
+        {
             AuthFeature()
         } withDependencies: {
             $0[UserAPI.self].deleteUser = { deletions.withValue { $0 += 1 } }

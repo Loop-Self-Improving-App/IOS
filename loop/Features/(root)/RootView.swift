@@ -9,7 +9,7 @@ import SwiftUI
 
 struct RootView: View {
     @Bindable var store: StoreOf<RootFeature>
-    
+
     let auth: StoreOf<AuthFeature>
     let user: User?
 

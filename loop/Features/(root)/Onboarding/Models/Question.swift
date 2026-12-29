@@ -17,7 +17,7 @@ nonisolated struct Question: Identifiable, Equatable, Codable, Sendable {
                 QuestionOption(id: "get-up-on-time", title: "Get up on time"),
                 QuestionOption(id: "stop-scrolling", title: "Stop scrolling first thing"),
                 QuestionOption(id: "build-routine", title: "Build a routine"),
-                QuestionOption(id: "feel-awake", title: "Feel more awake")
+                QuestionOption(id: "feel-awake", title: "Feel more awake"),
             ])
         ),
         Question(
@@ -34,7 +34,7 @@ nonisolated struct Question: Identifiable, Equatable, Codable, Sendable {
                 QuestionOption(id: "first-alarm", title: "With the first alarm"),
                 QuestionOption(id: "snooze-1-2", title: "Snooze once or twice"),
                 QuestionOption(id: "snooze-3-plus", title: "Snooze three times or more"),
-                QuestionOption(id: "several-alarms", title: "I set several alarms")
+                QuestionOption(id: "several-alarms", title: "I set several alarms"),
             ])
         ),
         Question(
@@ -45,7 +45,7 @@ nonisolated struct Question: Identifiable, Equatable, Codable, Sendable {
                 QuestionOption(id: "in-bed", title: "Before I'm out of bed"),
                 QuestionOption(id: "within-10-min", title: "Within 10 minutes"),
                 QuestionOption(id: "within-30-min", title: "Within 30 minutes"),
-                QuestionOption(id: "later", title: "Later than that")
+                QuestionOption(id: "later", title: "Later than that"),
             ])
         ),
         Question(
@@ -56,8 +56,8 @@ nonisolated struct Question: Identifiable, Equatable, Codable, Sendable {
                 QuestionOption(id: "under-15-min", title: "Under 15 minutes"),
                 QuestionOption(id: "15-30-min", title: "15 to 30 minutes"),
                 QuestionOption(id: "30-60-min", title: "30 to 60 minutes"),
-                QuestionOption(id: "over-60-min", title: "Over an hour")
+                QuestionOption(id: "over-60-min", title: "Over an hour"),
             ])
-        )
+        ),
     ]
 }

@@ -29,7 +29,8 @@ struct ClockWheelItem: View {
                               y: layout.center.y + layout.numberRadius * sin(angle))
                     : CGPoint(x: layout.center.x + layout.numberRadius * sin(angle),
                               y: layout.center.y - layout.numberRadius * cos(angle))
-                let rotation = reduceMotion ? 0 : (layout.axis == .vertical ? -direction * angle * 0.18 : angle)
+                let rotation = reduceMotion ? 0 :
+                    (layout.axis == .vertical ? -direction * angle * 0.18 : angle)
 
                 return content
                     .scaleEffect(max(0.48, 1 - distance * 0.22))

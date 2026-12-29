@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct AlarmFeatureTests {
@@ -64,7 +64,10 @@ struct AlarmFeatureTests {
 
     @Test func aSchedulingErrorKeepsTheAlarmUnsaved() async {
         let clock = TestClock()
-        let store = TestStore(initialState: AlarmFeature.State(hasInitializedTime: true, authorizationStatus: .authorized)) {
+        let store = TestStore(initialState: AlarmFeature.State(
+            hasInitializedTime: true,
+            authorizationStatus: .authorized
+        )) {
             AlarmFeature()
         } withDependencies: {
             $0.continuousClock = clock
@@ -83,7 +86,11 @@ struct AlarmFeatureTests {
 
     @Test func aFailedEditPutsTheOldAlarmBack() async {
         let old = Alarm(label: "Old")
-        var state = AlarmFeature.State(alarm: old, hasInitializedTime: true, authorizationStatus: .authorized)
+        var state = AlarmFeature.State(
+            alarm: old,
+            hasInitializedTime: true,
+            authorizationStatus: .authorized
+        )
         state.$saved = Shared(value: SavedAlarms(alarms: [old]))
         state.alarm.label = "New"
         let scheduled = LockIsolated<Alarm?>(nil)
@@ -167,7 +174,9 @@ struct AlarmFeatureTests {
     @Test(arguments: [false, true])
     func deniedPermissionExplainsHowToFixIt(alreadyDenied: Bool) async {
         let clock = TestClock()
-        let store = TestStore(initialState: AlarmFeature.State(authorizationStatus: alreadyDenied ? .denied : .unknown)) {
+        let store = TestStore(initialState: AlarmFeature
+            .State(authorizationStatus: alreadyDenied ? .denied : .unknown))
+        {
             AlarmFeature()
         } withDependencies: {
             $0.continuousClock = clock

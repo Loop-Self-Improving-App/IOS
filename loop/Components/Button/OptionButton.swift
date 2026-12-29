@@ -22,7 +22,12 @@ struct OptionButton<Label: View>: View {
         }
         .buttonStyle(isSelected
             ? .app(size: size, tint: .selectionSelectedFill, foreground: .selectionSelectedLabel)
-            : .app(.secondary, size: size, tint: unselectedTint ?? .selectionFill, foreground: .selectionLabel))
+            : .app(
+                .secondary,
+                size: size,
+                tint: unselectedTint ?? .selectionFill,
+                foreground: .selectionLabel
+            ))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

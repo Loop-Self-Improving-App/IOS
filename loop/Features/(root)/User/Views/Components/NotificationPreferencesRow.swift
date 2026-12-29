@@ -38,8 +38,7 @@ struct NotificationPreferencesRow: View {
                 await refreshStatus()
             }
         }
-        .alert("Notifications", isPresented: $isShowingError) {
-        } message: {
+        .alert("Notifications", isPresented: $isShowingError) {} message: {
             Text(errorMessage)
         }
     }

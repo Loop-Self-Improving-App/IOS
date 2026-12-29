@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct LoopApp: App {
     @Dependency(\.context) private var context
-    
+
     var body: some Scene {
         WindowGroup {
             if context == .test {

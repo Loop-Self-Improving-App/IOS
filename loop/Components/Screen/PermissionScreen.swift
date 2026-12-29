@@ -87,7 +87,10 @@ private struct PhoneMockup<Content: View>: View {
                 .frame(width: 402, height: 874)
             }
             .visualEffect { content, proxy in
-                content.scaleEffect(min(proxy.size.width / 402, proxy.size.height / 874), anchor: .top)
+                content.scaleEffect(
+                    min(proxy.size.width / 402, proxy.size.height / 874),
+                    anchor: .top
+                )
             }
             .aspectRatio(402 / 874, contentMode: .fit)
     }

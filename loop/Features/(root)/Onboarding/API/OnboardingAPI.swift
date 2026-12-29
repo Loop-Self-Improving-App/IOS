@@ -10,7 +10,10 @@ import ComposableArchitecture
 /// `PATCH /onboarding/update` (save the draft) and `PATCH /onboarding/complete` (finish).
 struct OnboardingAPI: Sendable {
     /// Uploads the current answers and step. Both operations return 204 with no body.
-    var save: @Sendable (_ operation: OnboardingFeature.SyncOperation, _ body: OnboardingRequest) async throws -> Void
+    var save: @Sendable (
+        _ operation: OnboardingFeature.SyncOperation,
+        _ body: OnboardingRequest
+    ) async throws -> Void
 }
 
 extension OnboardingAPI: DependencyKey {

@@ -22,13 +22,18 @@ struct BottomSheet<Content: View>: View {
             .padding(.top, Spacing.xxl)
             // Measured from the sheet edge, as in Figma, not from the home indicator.
             .padding(.bottom, Spacing.lg)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { if $0 > 0 { height = ceil($0) } }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                if $0 > 0 { height = ceil($0) }
+            }
         }
         .scrollBounceBehavior(.basedOnSize)
         .ignoresSafeArea(edges: .bottom)
         .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.bottom) { bottomInset = $0 }
         // The system adds the home indicator's height to a detent, so take it back out.
-        .presentationDetents([.height(height - bottomInset)], selection: .constant(.height(height - bottomInset)))
+        .presentationDetents(
+            [.height(height - bottomInset)],
+            selection: .constant(.height(height - bottomInset))
+        )
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(36)
         .presentationBackground(Color.surfaceSheet)

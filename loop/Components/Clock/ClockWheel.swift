@@ -31,13 +31,19 @@ struct ClockWheel: View {
             if dynamicTypeSize.isAccessibilitySize || geometry.size.height < 240 {
                 Picker(label, selection: $value) {
                     ForEach(values, id: \.self) { number in
-                        Text(unit.map { "\(number) \($0)" } ?? String(format: "%02d", number)).tag(number)
+                        Text(unit.map { "\(number) \($0)" } ?? String(format: "%02d", number))
+                            .tag(number)
                     }
                 }
                 .pickerStyle(.wheel)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                let layout = ClockWheelLayout(size: geometry.size, axis: axis, isMirrored: isMirrored, textScale: textScale)
+                let layout = ClockWheelLayout(
+                    size: geometry.size,
+                    axis: axis,
+                    isMirrored: isMirrored,
+                    textScale: textScale
+                )
                 ZStack {
                     Circle()
                         .fill(Color.surfacePrimary)
@@ -50,12 +56,18 @@ struct ClockWheel: View {
                             if axis == .vertical {
                                 LazyVStack(spacing: 0) { items(layout: layout) }
                                     .scrollTargetLayout()
-                                    .padding(.vertical, (layout.scrollLength - layout.itemExtent) / 2)
+                                    .padding(
+                                        .vertical,
+                                        (layout.scrollLength - layout.itemExtent) / 2
+                                    )
                                     .background(ScrollsToTopDisabled())
                             } else {
                                 LazyHStack(spacing: 0) { items(layout: layout) }
                                     .scrollTargetLayout()
-                                    .padding(.horizontal, (layout.scrollLength - layout.itemExtent) / 2)
+                                    .padding(
+                                        .horizontal,
+                                        (layout.scrollLength - layout.itemExtent) / 2
+                                    )
                             }
                         }
                         .scrollIndicators(.hidden)
@@ -73,10 +85,14 @@ struct ClockWheel: View {
                             guard phase == .idle else { return }
                             recenterIfNeeded()
                             guard let selectedID else { return }
-                            withAnimation(settlingAnimation) { proxy.scrollTo(selectedID, anchor: .center) }
+                            withAnimation(settlingAnimation) { proxy.scrollTo(
+                                selectedID,
+                                anchor: .center
+                            ) }
                         }
                         .onChange(of: value) {
-                            guard let current = selectedID, wrapped(current) != selectionIndex else { return }
+                            guard let current = selectedID,
+                                  wrapped(current) != selectionIndex else { return }
                             var delta = selectionIndex - wrapped(current)
                             if wraps {
                                 if delta > values.count / 2 { delta -= values.count }
@@ -85,8 +101,10 @@ struct ClockWheel: View {
                             withAnimation(settlingAnimation) { selectedID = current + delta }
                         }
                         .transaction { transaction in
-                            // Initial positioning and page transitions must not animate the scroll offset.
-                            if transaction.animation != settlingAnimation { transaction.animation = nil }
+                            // Initial positioning and page transitions must not animate the scroll
+                            // offset.
+                            if transaction
+                                .animation != settlingAnimation { transaction.animation = nil }
                         }
                     }
 
@@ -102,7 +120,10 @@ struct ClockWheel: View {
                         Text(unit)
                             .font(.callout)
                             .foregroundStyle(.textSecondary)
-                            .position(x: layout.selectedPoint.x, y: layout.selectedPoint.y + layout.fontSize * 0.8)
+                            .position(
+                                x: layout.selectedPoint.x,
+                                y: layout.selectedPoint.y + layout.fontSize * 0.8
+                            )
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                     }
@@ -123,7 +144,10 @@ struct ClockWheel: View {
             case .decrement: delta = -1
             @unknown default: return
             }
-            let index = wraps ? wrapped(selectionIndex + delta) : min(max(selectionIndex + delta, 0), values.count - 1)
+            let index = wraps ? wrapped(selectionIndex + delta) : min(
+                max(selectionIndex + delta, 0),
+                values.count - 1
+            )
             value = values[index]
         }
         .sensoryFeedback(.selection, trigger: value)
@@ -135,7 +159,7 @@ struct ClockWheel: View {
     }
 
     private func items(layout: ClockWheelLayout) -> some View {
-        ForEach(0..<itemCount, id: \.self) { index in
+        ForEach(0 ..< itemCount, id: \.self) { index in
             ClockWheelItem(
                 text: String(format: "%02d", values[wrapped(index)]),
                 isSelected: index == selectedID,
@@ -145,7 +169,9 @@ struct ClockWheel: View {
         }
     }
 
-    private func wrapped(_ index: Int) -> Int { (index % values.count + values.count) % values.count }
+    private func wrapped(_ index: Int) -> Int { (index % values.count + values.count) % values
+        .count
+    }
 
     private func recenterIfNeeded() {
         guard wraps, let id = selectedID,
