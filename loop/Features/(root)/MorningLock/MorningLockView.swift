@@ -13,6 +13,7 @@ struct MorningLockView: View {
     
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isUnlockPresented = false
+    @Namespace private var orange
 
     private var endsAt: Date { store.endsAt ?? .now }
     private var endTime: String { endsAt.formatted(date: .omitted, time: .shortened) }
@@ -38,15 +39,26 @@ struct MorningLockView: View {
                     .transition(.opacity)
             }
 
-            orangeFill
+            orangeFill.zIndex(store.showsSummary ? 1 : 0)
 
-            if isUnlocked {
-                UnlockedView().transition(.blurReplace)
+            if isUnlocked, store.showsSummary {
+                SummaryPromptView(
+                    startedAt: store.startedAt ?? .now,
+                    unlockedAt: store.unlockedAt ?? .now,
+                    taskName: store.activeTask?.task.name ?? "",
+                    buttonNamespace: orange
+                ) { store.send(.summaryClosed) }
+                    // It is already there when the orange shrinks away.
+                    .transition(.identity)
+            } else if isUnlocked {
+                UnlockedView()
+                    .transition(BlurReplaceTransition(configuration: .downUp)
+                        .animation(.smooth(duration: 0.3)))
+                    .zIndex(2)
             } else if let task = store.scope(state: \.activeTask, action: \.activeTask) {
                 MorningTaskView(store: task, errorMessage: store.errorMessage) {
                     isUnlockPresented = true
                 }
-                // Waits a moment, so the orange is there before the task.
                 .transition(
                     BlurReplaceTransition(configuration: .downUp)
                         .animation(.smooth(duration: 0.4).delay(0.15))
@@ -57,6 +69,11 @@ struct MorningLockView: View {
         .background(.backgroundPrimary)
         .animation(.smooth(duration: 0.5), value: store.activeTask == nil)
         .animation(.smooth(duration: 0.5), value: isUnlocked)
+        // The orange is a dot by now, and drops into the button.
+        .animation(
+            .spring(response: 0.45, dampingFraction: 0.8).delay(0.25), value: store.showsSummary
+        )
+        .task(id: store.endsAt) { await store.send(.lockShown).finish() }
         .alert("Unlock your apps?", isPresented: $isUnlockPresented) {
             Button("Unlock", role: .destructive) { store.send(.emergencyUnlockTapped) }
             Button("Cancel", role: .cancel) {}
@@ -65,18 +82,33 @@ struct MorningLockView: View {
         }
     }
 
-    /// Grows from the middle over the lock screen until it fills everything.
+    /// Grows from the middle until it fills everything. Before the summary it shrinks into a dot
+    /// that drops into the button.
     private var orangeFill: some View {
         GeometryReader { geometry in
             let isFull = store.activeTask != nil
+            let isDot = store.showsSummary && !reduceMotion
             let diameter = hypot(geometry.size.width, geometry.size.height)
-            Circle()
-                .fill(.taskBackground)
-                .frame(width: diameter, height: diameter)
-                .scaleEffect(isFull || reduceMotion ? 1 : 0.001)
-                .opacity(isFull || !reduceMotion ? 1 : 0)
-                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
-                .allowsHitTesting(isFull)
+            ZStack {
+                Color.clear.matchedGeometryEffect(id: "screen", in: orange)
+                Circle()
+                    .fill(.taskBackground)
+                    .frame(width: diameter, height: diameter)
+                    .animation(isDot ? .spring(response: 0.4, dampingFraction: 0.85)
+                        : .smooth(duration: 0.5))
+                    {
+                        $0.scaleEffect(isDot ? 28 / diameter : isFull || reduceMotion ? 1 : 0.001)
+                    }
+                    .animation(.smooth(duration: 0.15).delay(isDot ? 0.6 : 0)) {
+                        $0.opacity(!store.showsSummary && (isFull || !reduceMotion) ? 1 : 0)
+                    }
+                    .matchedGeometryEffect(
+                        id: isDot ? "button" : "screen", in: orange,
+                        properties: .position, isSource: false
+                    )
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .allowsHitTesting(isFull && !store.showsSummary)
         }
         .ignoresSafeArea()
     }

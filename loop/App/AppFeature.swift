@@ -21,6 +21,10 @@ struct AppFeature {
         var onboarding = OnboardingFeature.State()
         var root = RootFeature.State()
         var morningLock = MorningLockFeature.State()
+        @Shared(.alarmStoppedAt) var alarmStoppedAt
+
+        /// The lock needs the user's apps and duration, so it waits until they are loaded.
+        var isLockDue: Bool { alarmStoppedAt != nil && route == .root }
     }
 
     enum Action: Equatable {
@@ -29,6 +33,7 @@ struct AppFeature {
         case userFetched(UserResponse)
         case userFetchFailed
         case userUnauthorized
+        case lockDue
 
         case auth(AuthFeature.Action)
         case root(RootFeature.Action)
@@ -140,6 +145,19 @@ struct AppFeature {
             case .userUnauthorized:
                 return .send(.auth(.sessionExpired))
 
+            case .lockDue:
+                guard state.isLockDue, let stoppedAt = state.alarmStoppedAt else { return .none }
+                state.$alarmStoppedAt.withLock { $0 = nil }
+                // Open sheets would cover the lock.
+                state.root.editAlarm = nil
+                state.root.tasks.presentedTask = nil
+                return .send(.morningLock(.lock(
+                    state.onboarding.appBlocking.savedSelection
+                        ?? AppSelection(encodedSelection: Data()),
+                    state.onboarding.morningWindowMin ?? .thirty,
+                    startedAt: stoppedAt
+                )))
+
             case .auth(.accountDeleted):
                 let userPrefix = (state.user?.id ?? state.onboarding.userID).map { "user.\($0)." }
 
@@ -214,6 +232,7 @@ struct AppFeature {
   
         if removesAlarms { state.root.alarms.$saved.withLock { $0 = SavedAlarms() } }
         if removesAlarms { state.morningLock.$tasks.withLock { $0 = MorningTasks() } }
+        if removesAlarms { state.$alarmStoppedAt.withLock { $0 = nil } }
         
         state.root = RootFeature.State()
 

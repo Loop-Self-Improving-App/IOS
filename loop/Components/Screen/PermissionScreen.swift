@@ -11,6 +11,8 @@ struct PermissionScreen<Illustration: View>: View {
     let secondaryTitle: String
     var isPrimaryEnabled = true
     var secondaryColor: Color?
+    /// Lets another view move to the place of the primary button, with the id "button".
+    var buttonNamespace: Namespace.ID?
     let primaryAction: () -> Void
     let secondaryAction: () -> Void
     @ViewBuilder let illustration: Illustration
@@ -39,6 +41,11 @@ struct PermissionScreen<Illustration: View>: View {
                 Button(primaryTitle, action: primaryAction)
                     .buttonStyle(.app)
                     .disabled(!isPrimaryEnabled)
+                    .background {
+                        if let buttonNamespace {
+                            Color.clear.matchedGeometryEffect(id: "button", in: buttonNamespace)
+                        }
+                    }
                 Button(secondaryTitle, action: secondaryAction)
                     .buttonStyle(.app(.ghost, foreground: secondaryColor))
             }

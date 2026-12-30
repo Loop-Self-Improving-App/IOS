@@ -663,5 +663,25 @@ struct AppFeatureTests {
         #expect(store.state.route == .auth)
         #expect(store.state.morningLock.endsAt != nil)
     }
-}
 
+    @Test func stoppingAnAlarmStartsTheLockOnce() async {
+        let stoppedAt = Date(timeIntervalSince1970: 0)
+        var state = authenticatedState()
+        state.route = .root
+        state.onboarding.morningWindowMin = .sixty
+        state.root.editAlarm = AlarmFeature.State()
+        state.$alarmStoppedAt = Shared<Date?>(value: stoppedAt)
+        state.morningLock.$endsAt = Shared<Date?>(value: nil)
+        let store = makeStore(state) {
+            $0.date.now = stoppedAt.addingTimeInterval(60)
+            $0[AppBlockingClient.self].lock = { _ in }
+        }
+        store.exhaustivity = .off
+
+        await store.send(.lockDue)
+        await store.receive(\.morningLock.lock)
+        #expect(store.state.morningLock.endsAt == stoppedAt.addingTimeInterval(60 * 60))
+        #expect(store.state.root.editAlarm == nil)
+        #expect(!store.state.isLockDue)
+    }
+}
