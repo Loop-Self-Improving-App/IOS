@@ -58,7 +58,9 @@ struct TasksFeature {
                 let selectedIDs = Set(pool.map(\.id))
                 // Keep selected inactive tasks visible so the user can still remove them.
                 state.tasks = tasks.filter { $0.isActive || selectedIDs.contains($0.id) }
-                    .sorted { $0.sortOrder == $1.sortOrder ? $0.id < $1.id : $0.sortOrder < $1.sortOrder }
+                    .sorted {
+                        $0.sortOrder == $1.sortOrder ? $0.id < $1.id : $0.sortOrder < $1.sortOrder
+                    }
                 return .none
 
             case let .loadFailed(message):
@@ -74,7 +76,8 @@ struct TasksFeature {
 
             case let .togglePoolMembership(id):
                 guard state.hasLoaded, !state.isLoading, !state.isSavingPool,
-                      state.tasks.contains(where: { $0.id == id }) else { return .none }
+                      state.tasks.contains(where: { $0.id == id })
+                else { return .none }
                 var ids = state.selectedTaskIDs
                 if ids.contains(id) {
                     guard ids.count > 1 else {
@@ -90,7 +93,7 @@ struct TasksFeature {
                 let request = UpdateTaskPoolRequest(taskIds: ids.sorted())
                 return .run { [tasksAPI] send in
                     do {
-                        await send(.poolUpdated(try await tasksAPI.updatePool(request)))
+                        try await send(.poolUpdated(await tasksAPI.updatePool(request)))
                     } catch is CancellationError {
                         return
                     } catch APIClient.Failure.unauthorized {

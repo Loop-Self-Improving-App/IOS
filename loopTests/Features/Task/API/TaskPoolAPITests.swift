@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 @MainActor
 struct TaskPoolAPITests {
@@ -21,7 +21,8 @@ struct TaskPoolAPITests {
         #expect(request.method == .put)
         #expect(request.path == "users/me/task-pool")
         #expect(request.expectedStatus == 200)
-        let body = try JSONSerialization.jsonObject(with: try #require(request.body)) as? [String: [Int]]
+        let body =
+            try JSONSerialization.jsonObject(with: #require(request.body)) as? [String: [Int]]
         #expect(body == ["taskIds": [1, 3]])
     }
 
@@ -49,7 +50,7 @@ struct TaskPoolAPITests {
         #expect(request.body == nil)
     }
 
-    @Test func removingTheLastTaskPropagatesTheServersRejection() async throws {
+    @Test func removingTheLastTaskPropagatesTheServersRejection() async {
         let error = await #expect(throws: APIClient.Failure.self) {
             try await withDependencies {
                 $0[APIClient.self].send = { _ in throw APIClient.Failure.httpStatus(422) }
@@ -64,10 +65,12 @@ struct TaskPoolAPITests {
         let tasks: [[String: Any]] = ids.map { id in
             [
                 "id": id, "slug": "task-\(id)", "name": "Task \(id)",
-                "summary": "20 steps", "description": "Walk 20 steps with your phone to unlock your apps.", "assetKey": "TaskGetUp.png",
+                "summary": "20 steps",
+                "description": "Walk 20 steps with your phone to unlock your apps.",
+                "assetKey": "TaskGetUp.png",
                 "verificationType": "step_count", "defaultTarget": 20,
                 "targetUnit": "steps", "isActive": true, "sortOrder": id,
-                "createdAt": "2026-12-18T08:00:00Z"
+                "createdAt": "2026-12-18T08:00:00Z",
             ]
         }
         return try JSONSerialization.data(withJSONObject: ["data": tasks])

@@ -7,7 +7,8 @@
 import ComposableArchitecture
 import SwiftUI
 
-/// The alarm editor sheet: the same clock and preferences as onboarding's alarm step, with a Save button.
+/// The alarm editor sheet: the same clock and preferences as onboarding's alarm step, with a Save
+/// button.
 struct NewAlarmView: View {
     let store: StoreOf<AlarmFeature>
 
@@ -17,7 +18,7 @@ struct NewAlarmView: View {
         NavigationStack {
             VStack(spacing: Spacing.lg) {
                 AlarmView(store: store)
-                
+
                 if store.authorizationStatus != .denied {
                     HStack(alignment: .center) {
                         AlarmPreferencesView(store: store)
@@ -28,7 +29,8 @@ struct NewAlarmView: View {
                             if store.isSaving {
                                 ProgressView()
                             } else {
-                                Text("Save").frame(minHeight: 24) // 56 tall, like the round buttons.
+                                Text("Save")
+                                    .frame(minHeight: 24) // 56 tall, like the round buttons.
                             }
                         }
                         .buttonStyle(.app)
@@ -38,8 +40,12 @@ struct NewAlarmView: View {
                 }
             }
             .padding(store.authorizationStatus == .denied ? 0 : Spacing.lg)
-            .navigationTitle(store.authorizationStatus == .denied ? "" : store.isNew ? "New Alarm" : "Edit Alarm")
-            .toolbarVisibility(store.authorizationStatus == .denied ? .hidden : .visible, for: .tabBar)
+            .navigationTitle(store.isNew ? "New Alarm" : "Edit Alarm")
+            // The permission screen has its own way out: Skip for Now.
+            .toolbarVisibility(
+                store.authorizationStatus == .denied ? .hidden : .visible,
+                for: .navigationBar
+            )
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }

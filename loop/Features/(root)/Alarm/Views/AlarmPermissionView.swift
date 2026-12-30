@@ -77,7 +77,11 @@ private struct AlarmIslandAnimation: View {
             // Compact → expanded → hold → compact.
             KeyframeTrack(\.width) {
                 LinearKeyframe(120, duration: 0.8)
-                SpringKeyframe(350, duration: 0.6, spring: .smooth(duration: 0.5, extraBounce: 0.08))
+                SpringKeyframe(
+                    350,
+                    duration: 0.6,
+                    spring: .smooth(duration: 0.5, extraBounce: 0.08)
+                )
                 LinearKeyframe(350, duration: 2.1)
                 SpringKeyframe(120, duration: 0.55, spring: .smooth(duration: 0.45))
                 LinearKeyframe(120, duration: 0.35)
@@ -179,8 +183,8 @@ private struct AlarmIslandAnimation: View {
 
 #Preview {
     AlarmPermissionView(
-        title: "Never sleep through an alarm with Loop",
-        description: "Alarm access is off. Turn it on in Settings so Loop can wake you at the time you choose.",
+        title: "Wake up with Loop",
+        description: "Turn on alarm access in Settings so Loop can wake you.",
         primaryActionTitle: "Open Settings",
         secondaryActionTitle: "Skip for Now",
         primaryAction: {},

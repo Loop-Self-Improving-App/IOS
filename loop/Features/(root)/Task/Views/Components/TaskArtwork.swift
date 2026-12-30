@@ -8,6 +8,7 @@ struct TaskArtwork: View {
         case "step_count": "figure.walk"
         case "squat_count": "figure.strengthtraining.functional"
         case "puzzle_count": "brain.head.profile"
+        case "timer": "figure.flexibility"
         default: "sun.max.fill"
         }
     }
@@ -21,7 +22,10 @@ struct TaskArtwork: View {
             if UIImage(named: assetName) != nil {
                 Image(assetName).resizable().renderingMode(.template).scaledToFit()
             } else {
-                AsyncImage(url: AppEnvironment.current.assetBaseURL.appending(path: task.assetKey)) { phase in
+                AsyncImage(url: AppEnvironment.current.assetBaseURL
+                    .appending(path: task.assetKey))
+                {
+                    phase in
                     if let image = phase.image {
                         image.resizable().renderingMode(.template).scaledToFit()
                     } else {

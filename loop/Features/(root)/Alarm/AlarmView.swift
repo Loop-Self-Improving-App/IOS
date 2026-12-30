@@ -13,15 +13,16 @@ struct AlarmView: View {
     var body: some View {
         VStack(spacing: Spacing.lg) {
             if store.authorizationStatus == .denied {
-                Spacer()
                 AlarmPermissionView(
-                    title: "Never sleep through an alarm with Loop",
-                    description: "Alarm access is off. Turn it on in Settings so Loop can wake you at the time you choose.",
+                    title: "Wake up with Loop",
+                    description: "Turn on alarm access in Settings so Loop can wake you.",
                     primaryActionTitle: "Open Settings",
                     secondaryActionTitle: "Skip for Now",
                     primaryAction: {
                         // Coming back to the app refreshes access (scenePhase below).
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            openURL(url)
+                        }
                     },
                     secondaryAction: { store.send(.permissionSkipped) }
                 )
@@ -49,11 +50,19 @@ struct AlarmView: View {
 }
 
 #Preview("Authorized") {
-    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .authorized)) { AlarmFeature() })
-        .safeAreaPadding(.horizontal, Spacing.lg)
+    AlarmView(
+        store: Store(initialState: AlarmFeature.State(authorizationStatus: .authorized)) {
+            AlarmFeature()
+        }
+    )
+    .safeAreaPadding(.horizontal, Spacing.lg)
 }
 
 #Preview("Access off") {
-    AlarmView(store: Store(initialState: AlarmFeature.State(authorizationStatus: .denied)) { AlarmFeature() })
-        .safeAreaPadding(.horizontal, Spacing.lg)
+    AlarmView(
+        store: Store(initialState: AlarmFeature.State(authorizationStatus: .denied)) {
+            AlarmFeature()
+        }
+    )
+    .safeAreaPadding(.horizontal, Spacing.lg)
 }

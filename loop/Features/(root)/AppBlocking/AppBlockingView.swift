@@ -19,7 +19,10 @@ struct AppBlockingView: View {
                         } else {
                             // Fade the top edge only; the bottom holds the picker's search field.
                             LinearGradient(
-                                stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.03)],
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black, location: 0.03),
+                                ],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -29,10 +32,10 @@ struct AppBlockingView: View {
                     .padding(.horizontal, -Spacing.lg)
                     .ignoresSafeArea(.container, edges: .bottom)
             } else {
-                Spacer()
                 PermissionScreen(
                     title: "Protect your focus",
-                    description: "Loop needs permission to restrict distracting apps during a focus session.",
+                    description: store.errorMessage
+                        ?? "Loop needs permission to lock your distracting apps.",
                     primaryTitle: "Enable App Blocking",
                     secondaryTitle: "Skip for Now",
                     isPrimaryEnabled: store.authorizationStatus != .requesting,
@@ -43,7 +46,7 @@ struct AppBlockingView: View {
                 }
             }
 
-            if let message = store.errorMessage {
+            if store.authorizationStatus == .authorized, let message = store.errorMessage {
                 Text(message)
                     .font(.callout)
                     .foregroundStyle(.danger)

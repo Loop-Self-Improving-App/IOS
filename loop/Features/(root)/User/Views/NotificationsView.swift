@@ -25,7 +25,10 @@ struct NotificationsView: View {
         .profileList("Notifications")
     }
 
-    private func row(_ title: LocalizedStringKey, icon: String, value: LocalizedStringKey = "", isOn: Binding<Bool>) -> some View {
+    private func row(
+        _ title: LocalizedStringKey, icon: String, value: LocalizedStringKey = "",
+        isOn: Binding<Bool>
+    ) -> some View {
         Toggle(isOn: isOn) {
             ProfileRow(title, icon: icon, value: Text(value))
         }

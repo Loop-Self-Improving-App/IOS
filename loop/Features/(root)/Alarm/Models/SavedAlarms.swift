@@ -23,7 +23,10 @@ nonisolated struct SavedAlarms: Equatable, Codable, Sendable {
 
 nonisolated extension SharedKey where Self == FileStorageKey<SavedAlarms>.Default {
     static var savedAlarms: Self {
-        Self[.fileStorage(URL.documentsDirectory.appending(path: "alarms.json")), default: SavedAlarms()]
+        Self[
+            .fileStorage(URL.documentsDirectory.appending(path: "alarms.json")),
+            default: SavedAlarms()
+        ]
     }
 }
 
@@ -34,7 +37,9 @@ extension Shared where Value == SavedAlarms {
 
         let scheduledIDs = try await alarmScheduler.scheduledIDs()
         withLock { saved in
-            for var alarm in saved.alarms where alarm.isEnabled && !alarm.isRepeating && !scheduledIDs.contains(alarm.id) {
+            for var alarm in saved.alarms
+                where alarm.isEnabled && !alarm.isRepeating && !scheduledIDs.contains(alarm.id)
+            {
                 alarm.isEnabled = false
                 saved.save(alarm)
             }
@@ -62,7 +67,8 @@ extension Shared where Value == SavedAlarms {
                 } catch {
                     // Show it as off rather than pretend that it will ring.
                     withLock { saved in
-                        guard let index = saved.alarms.firstIndex(where: { $0.id == alarm.id }) else { return }
+                        guard let index = saved.alarms.firstIndex(where: { $0.id == alarm.id })
+                        else { return }
                         saved.alarms[index].isEnabled = false
                     }
                 }
@@ -73,7 +79,7 @@ extension Shared where Value == SavedAlarms {
         guard current.needsSync else { return }
         try await alarmAPI.sync(current.alarms)
         // A change made during the upload still has to be sent.
-        
+
         withLock { saved in
             if saved.alarms == current.alarms { saved.needsSync = false }
         }

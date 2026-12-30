@@ -10,10 +10,14 @@ struct LandingView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: Spacing.lg) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.md), count: 4), spacing: Spacing.md) {
-                    ForEach(0..<dotCount, id: \.self) { index in
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.md), count: 4),
+                    spacing: Spacing.md
+                ) {
+                    ForEach(0 ..< dotCount, id: \.self) { index in
                         Circle()
-                            .fill(index < filledCount ? Color.foregroundPrimary : .backgroundSecondary)
+                            .fill(index < filledCount ? Color
+                                .foregroundPrimary : .backgroundSecondary)
                             .aspectRatio(1, contentMode: .fit)
                             .scaleEffect(index < filledCount ? 1 : 0.94)
                     }

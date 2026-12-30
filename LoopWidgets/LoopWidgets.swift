@@ -8,7 +8,6 @@ struct LoopWidgetsBundle: WidgetBundle {
     var body: some Widget { SnoozeActivity() }
 }
 
-/// The countdown shown while an alarm is snoozed. AlarmKit needs it for snooze to work reliably.
 struct SnoozeActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: AlarmAttributes<LoopAlarmMetadata>.self) { context in
@@ -39,7 +38,7 @@ struct SnoozeCountdown: View {
 
     var body: some View {
         if case let .countdown(countdown) = state.mode {
-            Text(timerInterval: countdown.startDate...countdown.fireDate, countsDown: true)
+            Text(timerInterval: countdown.startDate ... countdown.fireDate, countsDown: true)
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
         }

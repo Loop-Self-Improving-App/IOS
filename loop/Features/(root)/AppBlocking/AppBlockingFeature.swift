@@ -15,7 +15,9 @@ struct AppBlockingFeature {
             var state = Self(savedSelection: savedSelection)
             guard let savedSelection else { return state }
             do {
-                state.selection = try JSONDecoder().decode(FamilyActivitySelection.self, from: savedSelection.encodedSelection)
+                state.selection = try JSONDecoder().decode(
+                    FamilyActivitySelection.self, from: savedSelection.encodedSelection
+                )
             } catch {
                 state.savedSelection = nil
                 state.errorMessage = "Could not restore selected apps: \(error.localizedDescription)"
@@ -55,7 +57,8 @@ struct AppBlockingFeature {
                 state.errorMessage = nil
                 return .run { send in
                     do {
-                        await send(.authorizationSucceeded(try await appBlockingClient.requestAuthorization()))
+                        try await send(.authorizationSucceeded(await appBlockingClient
+                                .requestAuthorization()))
                     } catch is CancellationError {
                     } catch {
                         await send(.authorizationFailed(error.localizedDescription))
@@ -81,7 +84,9 @@ struct AppBlockingFeature {
             case let .selectionChanged(selection):
                 state.selection = selection
                 do {
-                    state.savedSelection = AppSelection(encodedSelection: try JSONEncoder().encode(selection))
+                    state
+                        .savedSelection = try AppSelection(encodedSelection: JSONEncoder()
+                            .encode(selection))
                     state.errorMessage = nil
                 } catch {
                     state.errorMessage = "Could not save selected apps: \(error.localizedDescription)"

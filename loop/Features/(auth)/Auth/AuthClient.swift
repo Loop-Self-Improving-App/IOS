@@ -23,9 +23,9 @@ struct AuthClient: Sendable, DependencyKey {
     static let liveValue = Self(
         authenticate: { provider in
             #if DEBUG && !targetEnvironment(simulator)
-            return AuthSession(token: AppEnvironment.current.authToken)
+                return AuthSession(token: AppEnvironment.current.authToken)
             #else
-            return try await WebAuthentication(provider: provider).start()
+                return try await WebAuthentication(provider: provider).start()
             #endif
         }
     )
@@ -45,7 +45,9 @@ private final class WebAuthentication: NSObject, ASWebAuthenticationPresentation
         let url = AppEnvironment.current.apiBaseURL.appending(components: "auth", provider.rawValue)
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
-            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "loop") { url, error in
+            let session = ASWebAuthenticationSession(url: url,
+                                                     callbackURLScheme: "loop")
+            { url, error in
                 Task { @MainActor in self.finish(callbackURL: url, error: error) }
             }
             session.presentationContextProvider = self
@@ -55,7 +57,7 @@ private final class WebAuthentication: NSObject, ASWebAuthenticationPresentation
         }
     }
 
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    func presentationAnchor(for _: ASWebAuthenticationSession) -> ASPresentationAnchor {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes[0]
         return scene.keyWindow ?? ASPresentationAnchor(windowScene: scene)
@@ -71,7 +73,7 @@ private final class WebAuthentication: NSObject, ASWebAuthenticationPresentation
               callbackURL.host == "auth",
               callbackURL.path == "/callback",
               let token = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "token" })?.value,
+                  .queryItems?.first(where: { $0.name == "token" })?.value,
               !token.isEmpty
         else { return resume(.failure(AuthClientError.invalidCallback)) }
 

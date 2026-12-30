@@ -1,7 +1,7 @@
 import ComposableArchitecture
 import Foundation
-import Testing
 @testable import loop
+import Testing
 
 /// Uploading the draft to `PATCH /onboarding/{update|complete}` through a stubbed URL session.
 @MainActor
@@ -33,18 +33,26 @@ struct OnboardingSyncTests {
 
     @Test func reconnectUploadsTheLatestDraftWithTheKeychainToken() async throws {
         let requests = LockIsolated<[URLRequest]>([])
-        let server = try OnboardingURLProtocol.fixture(onRequest: { request in requests.withValue { $0.append(request) } })
+        let server = try OnboardingURLProtocol.fixture(onRequest: { request in
+            requests.withValue { $0.append(request) }
+        })
         let store = makeStore(OnboardingFeature.State(isConnected: false), server: server) {
             $0[AuthTokenStore.self].load = { "keychain-test-token" }
         }
 
-        await store.send(.singleAnswerSelected("get-up-on-time")) { $0.answers["morning-goal"] = .single("get-up-on-time") }
-        await store.send(.singleAnswerSelected("build-routine")) { $0.answers["morning-goal"] = .single("build-routine") }
+        await store.send(.singleAnswerSelected("get-up-on-time")) {
+            $0.answers["morning-goal"] = .single("get-up-on-time")
+        }
+        await store.send(.singleAnswerSelected("build-routine")) {
+            $0.answers["morning-goal"] = .single("build-routine")
+        }
         await store.send(.nextTapped) {
             $0.questionIndex = 1
             $0.pendingSync = .update
         }
-        await store.send(.timeAnswerSelected(hour: 6, minute: 30)) { $0.answers["workday-wake-time"] = .time(hour: 6, minute: 30) }
+        await store.send(.timeAnswerSelected(hour: 6, minute: 30)) {
+            $0.answers["workday-wake-time"] = .time(hour: 6, minute: 30)
+        }
         #expect(requests.value.isEmpty)
 
         await store.send(.connectivityChanged(true)) { $0.isConnected = true }
@@ -56,14 +64,22 @@ struct OnboardingSyncTests {
         #expect(request.url?.path == "/api/v1/onboarding/update")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer keychain-test-token")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-        
-        let body = try JSONDecoder().decode(OnboardingRequest.self, from: try #require(request.httpBody))
-        
-        #expect(body == OnboardingRequest(
-            answers: ["morning-goal": .single("build-routine"), "workday-wake-time": .time(hour: 6, minute: 30)],
-            currentStep: 1
-        ))
-        let json = String(decoding: try #require(request.httpBody), as: UTF8.self)
+
+        let body = try JSONDecoder().decode(
+            OnboardingRequest.self, from: #require(request.httpBody)
+        )
+
+        #expect(
+            body
+                == OnboardingRequest(
+                    answers: [
+                        "morning-goal": .single("build-routine"),
+                        "workday-wake-time": .time(hour: 6, minute: 30),
+                    ],
+                    currentStep: 1
+                )
+        )
+        let json = try String(decoding: #require(request.httpBody), as: UTF8.self)
         #expect(json.contains(#""hour":6"#) && json.contains(#""minute":30"#))
         #expect(defaults.string(forKey: OnboardingFeature.pendingSyncKey) == nil)
     }
@@ -71,8 +87,12 @@ struct OnboardingSyncTests {
     @Test func serverFailureRetriesAutomaticallyWithoutBlockingNavigation() async throws {
         let clock = TestClock()
         let statuses = LockIsolated([500, 204])
-        let server = try OnboardingURLProtocol.fixture(statusForRequest: { _ in statuses.withValue { $0.removeFirst() } })
-        let store = makeStore(OnboardingFeature.State(), server: server) { $0.continuousClock = clock }
+        let server = try OnboardingURLProtocol.fixture(statusForRequest: { _ in
+            statuses.withValue { $0.removeFirst() }
+        })
+        let store = makeStore(OnboardingFeature.State(), server: server) {
+            $0.continuousClock = clock
+        }
 
         await store.send(.nextTapped) {
             $0.questionIndex = 1
@@ -88,7 +108,9 @@ struct OnboardingSyncTests {
 
     @Test func answersAndClockChangesWithinAStepAreNotUploaded() async throws {
         let requests = LockIsolated(0)
-        let server = try OnboardingURLProtocol.fixture(onRequest: { _ in requests.withValue { $0 += 1 } })
+        let server = try OnboardingURLProtocol
+            .fixture(onRequest: { _ in requests.withValue { $0 += 1 }
+            })
         let store = makeStore(OnboardingFeature.State(questionIndex: 1), server: server)
 
         await store.send(.timeAnswerSelected(hour: 6, minute: 30)) {
@@ -108,7 +130,9 @@ struct OnboardingSyncTests {
     @Test func aNewerStepReplacesAnUploadInFlight() async throws {
         let clock = TestClock()
         let requests = LockIsolated<[URLRequest]>([])
-        let server = try OnboardingURLProtocol.fixture(onRequest: { request in requests.withValue { $0.append(request) } })
+        let server = try OnboardingURLProtocol.fixture(onRequest: { request in
+            requests.withValue { $0.append(request) }
+        })
         let store = makeStore(OnboardingFeature.State(), server: server) {
             $0[AuthTokenStore.self].load = {
                 try await clock.sleep(for: .seconds(1))
@@ -116,29 +140,43 @@ struct OnboardingSyncTests {
             }
         }
 
-        await store.send(.singleAnswerSelected("build-routine")) { $0.answers["morning-goal"] = .single("build-routine") }
+        await store.send(.singleAnswerSelected("build-routine")) {
+            $0.answers["morning-goal"] = .single("build-routine")
+        }
         await store.send(.nextTapped) {
             $0.questionIndex = 1
             $0.pendingSync = .update
         }
-        await store.send(.timeAnswerSelected(hour: 6, minute: 30)) { $0.answers["workday-wake-time"] = .time(hour: 6, minute: 30) }
+        await store.send(.timeAnswerSelected(hour: 6, minute: 30)) {
+            $0.answers["workday-wake-time"] = .time(hour: 6, minute: 30)
+        }
         await store.send(.nextTapped) { $0.questionIndex = 2 }
 
         await clock.advance(by: .seconds(1))
         await store.receive(.syncSucceeded(.update)) { $0.pendingSync = nil }
 
         #expect(requests.value.count == 1)
-        let body = try JSONDecoder().decode(OnboardingRequest.self, from: try #require(requests.value.last?.httpBody))
-        #expect(body == OnboardingRequest(
-            answers: ["morning-goal": .single("build-routine"), "workday-wake-time": .time(hour: 6, minute: 30)],
-            currentStep: 2
-        ))
+        let body = try JSONDecoder().decode(
+            OnboardingRequest.self, from: #require(requests.value.last?.httpBody)
+        )
+        #expect(
+            body
+                == OnboardingRequest(
+                    answers: [
+                        "morning-goal": .single("build-routine"),
+                        "workday-wake-time": .time(hour: 6, minute: 30),
+                    ],
+                    currentStep: 2
+                )
+        )
     }
 
     @Test(arguments: [nil, ""] as [String?])
     func aMissingTokenKeepsTheDraftAndAsksToSignIn(token: String?) async throws {
         let requests = LockIsolated(0)
-        let server = try OnboardingURLProtocol.fixture(onRequest: { _ in requests.withValue { $0 += 1 } })
+        let server = try OnboardingURLProtocol
+            .fixture(onRequest: { _ in requests.withValue { $0 += 1 }
+            })
         let store = makeStore(OnboardingFeature.State(), server: server) {
             $0[AuthTokenStore.self].load = { token }
         }
@@ -153,7 +191,9 @@ struct OnboardingSyncTests {
     }
 
     @Test func anExpiredLoginKeepsTheDraftAndAsksToSignIn() async throws {
-        let store = makeStore(OnboardingFeature.State(), server: try OnboardingURLProtocol.fixture(status: 401))
+        let store = try makeStore(
+            OnboardingFeature.State(), server: OnboardingURLProtocol.fixture(status: 401)
+        )
 
         await store.send(.nextTapped) {
             $0.questionIndex = 1
@@ -166,7 +206,9 @@ struct OnboardingSyncTests {
 
     @Test func aRejectedDraftIsNotRetried() async throws {
         let requests = LockIsolated(0)
-        let server = try OnboardingURLProtocol.fixture(status: 409, onRequest: { _ in requests.withValue { $0 += 1 } })
+        let server = try OnboardingURLProtocol.fixture(
+            status: 409, onRequest: { _ in requests.withValue { $0 += 1 } }
+        )
         let store = makeStore(OnboardingFeature.State(), server: server)
 
         await store.send(.nextTapped) {
@@ -179,8 +221,15 @@ struct OnboardingSyncTests {
 
     @Test func offlineCompletionSurvivesRelaunchAndSyncsInTheBackground() async throws {
         let requests = LockIsolated<[URLRequest]>([])
-        let server = try OnboardingURLProtocol.fixture(onRequest: { request in requests.withValue { $0.append(request) } })
-        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: .fortyFive, selectedTaskIDs: ["get-up"], isConnected: false), server: server)
+        let server = try OnboardingURLProtocol.fixture(onRequest: { request in
+            requests.withValue { $0.append(request) }
+        })
+        let store = makeStore(
+            OnboardingFeature.State(
+                step: .summary, morningWindowMin: .fortyFive, selectedTaskIDs: ["get-up"],
+                isConnected: false
+            ), server: server
+        )
 
         await store.send(.finishTapped) {
             $0.isCompleted = true
@@ -198,11 +247,20 @@ struct OnboardingSyncTests {
         await reopened.receive(.poolSelectionSaved)
         await reopened.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
 
-        #expect(requests.value.map { $0.url?.path } == ["/api/v1/users/me", "/api/v1/tasks", "/api/v1/users/me/task-pool", "/api/v1/onboarding/complete"])
-        let setting = try JSONDecoder().decode(UpdateUserRequest.self, from: try #require(requests.value.first?.httpBody))
+        #expect(
+            requests.value.map { $0.url?.path } == [
+                "/api/v1/users/me", "/api/v1/tasks", "/api/v1/users/me/task-pool",
+                "/api/v1/onboarding/complete",
+            ]
+        )
+        let setting = try JSONDecoder().decode(
+            UpdateUserRequest.self, from: #require(requests.value.first?.httpBody)
+        )
         #expect(setting.morningWindowMin == 45)
         let poolRequest = try #require(requests.value.first { $0.httpMethod == "PUT" })
-        let selection = try JSONDecoder().decode(UpdateTaskPoolRequest.self, from: try #require(poolRequest.httpBody))
+        let selection = try JSONDecoder().decode(
+            UpdateTaskPoolRequest.self, from: #require(poolRequest.httpBody)
+        )
         #expect(selection.taskIds == [1])
         #expect(defaults.data(forKey: OnboardingFeature.draftKey) == nil)
         #expect(defaults.string(forKey: OnboardingFeature.pendingSyncKey) == nil)
@@ -211,7 +269,9 @@ struct OnboardingSyncTests {
 
     @Test func networkMonitorAutomaticallyFlushesPendingDrafts() async throws {
         let connection = AsyncStream<Bool>.makeStream()
-        let store = makeStore(OnboardingFeature.State(isConnected: false), server: try OnboardingURLProtocol.fixture()) {
+        let store = try makeStore(
+            OnboardingFeature.State(isConnected: false), server: OnboardingURLProtocol.fixture()
+        ) {
             $0[NetworkMonitor.self].updates = { connection.stream }
         }
 
@@ -226,20 +286,29 @@ struct OnboardingSyncTests {
         connection.continuation.finish()
         await store.finish()
     }
+
     @Test func failedUserUpdateNeverSubmitsCompletionAndRetriesInOrder() async throws {
         let requests = LockIsolated<[URLRequest]>([])
         let userAttempts = LockIsolated(0)
         let clock = TestClock()
-        let server = try OnboardingURLProtocol.fixture(statusForRequest: { request in
-            if request.url?.path.hasSuffix("users/me") == true {
-                return userAttempts.withValue { count in
-                    count += 1
-                    return count == 1 ? 500 : 200
+        let server = try OnboardingURLProtocol.fixture(
+            statusForRequest: { request in
+                if request.url?.path.hasSuffix("users/me") == true {
+                    return userAttempts.withValue { count in
+                        count += 1
+                        return count == 1 ? 500 : 200
+                    }
                 }
-            }
-            return request.url?.path.hasPrefix("/api/v1/onboarding/") == true ? 204 : 200
-        }, onRequest: { request in requests.withValue { $0.append(request) } })
-        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: .sixty, selectedTaskIDs: ["get-up"], isConnected: false), server: server) {
+                return request.url?.path.hasPrefix("/api/v1/onboarding/") == true ? 204 : 200
+            }, onRequest: { request in requests.withValue { $0.append(request) } }
+        )
+        let store = makeStore(
+            OnboardingFeature.State(
+                step: .summary, morningWindowMin: .sixty, selectedTaskIDs: ["get-up"],
+                isConnected: false
+            ),
+            server: server
+        ) {
             $0.continuousClock = clock
         }
         await store.send(.finishTapped) {
@@ -255,26 +324,42 @@ struct OnboardingSyncTests {
         await store.receive(.syncPending)
         await store.receive(.poolSelectionSaved)
         await store.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
-        #expect(requests.value.map { $0.url?.path } == ["/api/v1/users/me", "/api/v1/users/me", "/api/v1/tasks", "/api/v1/users/me/task-pool", "/api/v1/onboarding/complete"])
+        #expect(
+            requests.value.map { $0.url?.path } == [
+                "/api/v1/users/me", "/api/v1/users/me", "/api/v1/tasks",
+                "/api/v1/users/me/task-pool",
+                "/api/v1/onboarding/complete",
+            ]
+        )
     }
 
     @Test func completionRetryDoesNotOverwriteAnAlreadySavedPool() async throws {
         let attempts = LockIsolated(0)
         let requests = LockIsolated<[URLRequest]>([])
         let clock = TestClock()
-        let server = try OnboardingURLProtocol.fixture(statusForRequest: { request in
-            if request.url?.path == "/api/v1/onboarding/complete" {
-                return attempts.withValue { count in
-                    count += 1
-                    return count == 1 ? 500 : 204
+        let server = try OnboardingURLProtocol.fixture(
+            statusForRequest: { request in
+                if request.url?.path == "/api/v1/onboarding/complete" {
+                    return attempts.withValue { count in
+                        count += 1
+                        return count == 1 ? 500 : 204
+                    }
                 }
-            }
-            return 200
-        }, onRequest: { request in requests.withValue { $0.append(request) } })
-        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: .fortyFive, selectedTaskIDs: ["get-up"], isConnected: false), server: server) {
+                return 200
+            }, onRequest: { request in requests.withValue { $0.append(request) } }
+        )
+        let store = makeStore(
+            OnboardingFeature.State(
+                step: .summary, morningWindowMin: .fortyFive, selectedTaskIDs: ["get-up"],
+                isConnected: false
+            ), server: server
+        ) {
             $0.continuousClock = clock
         }
-        await store.send(.finishTapped) { $0.isCompleted = true; $0.pendingSync = .complete }
+        await store.send(.finishTapped) {
+            $0.isCompleted = true
+            $0.pendingSync = .complete
+        }
         await store.receive(.delegate(.completed))
         await store.send(.connectivityChanged(true)) { $0.isConnected = true }
         await store.receive(.poolSelectionSaved)
@@ -291,16 +376,29 @@ struct OnboardingSyncTests {
         let attempts = LockIsolated(0)
         let requests = LockIsolated<[URLRequest]>([])
         let clock = TestClock()
-        let server = try OnboardingURLProtocol.fixture(statusForRequest: { request in
-            if request.url?.path == "/api/v1/users/me/task-pool" {
-                return attempts.withValue { count in count += 1; return count == 1 ? 500 : 200 }
-            }
-            return request.url?.path.hasPrefix("/api/v1/onboarding/") == true ? 204 : 200
-        }, onRequest: { request in requests.withValue { $0.append(request) } })
-        let store = makeStore(OnboardingFeature.State(step: .summary, morningWindowMin: .fortyFive, selectedTaskIDs: ["get-up"], isConnected: false), server: server) {
+        let server = try OnboardingURLProtocol.fixture(
+            statusForRequest: { request in
+                if request.url?.path == "/api/v1/users/me/task-pool" {
+                    return attempts.withValue { count in
+                        count += 1
+                        return count == 1 ? 500 : 200
+                    }
+                }
+                return request.url?.path.hasPrefix("/api/v1/onboarding/") == true ? 204 : 200
+            }, onRequest: { request in requests.withValue { $0.append(request) } }
+        )
+        let store = makeStore(
+            OnboardingFeature.State(
+                step: .summary, morningWindowMin: .fortyFive, selectedTaskIDs: ["get-up"],
+                isConnected: false
+            ), server: server
+        ) {
             $0.continuousClock = clock
         }
-        await store.send(.finishTapped) { $0.isCompleted = true; $0.pendingSync = .complete }
+        await store.send(.finishTapped) {
+            $0.isCompleted = true
+            $0.pendingSync = .complete
+        }
         await store.receive(.delegate(.completed))
         await store.send(.connectivityChanged(true)) { $0.isConnected = true }
         await store.receive(.syncFailed)
@@ -311,5 +409,4 @@ struct OnboardingSyncTests {
         await store.receive(.poolSelectionSaved)
         await store.receive(.syncSucceeded(.complete)) { $0.pendingSync = nil }
     }
-
 }

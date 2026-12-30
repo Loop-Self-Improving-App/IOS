@@ -1,4 +1,5 @@
 import Foundation
+import ComposableArchitecture
 
 // MARK: - Requests
 
@@ -9,7 +10,7 @@ nonisolated struct UpdateTaskPoolRequest: Codable, Equatable, Sendable {
 
 // MARK: - Responses
 
-nonisolated struct ServerTask: Decodable, Equatable, Identifiable, Sendable {
+nonisolated struct ServerTask: Codable, Equatable, Identifiable, Sendable {
     let id: Int
     let slug: String
     let name: String
@@ -22,4 +23,16 @@ nonisolated struct ServerTask: Decodable, Equatable, Identifiable, Sendable {
     let isActive: Bool
     let sortOrder: Int
     let createdAt: Date
+}
+
+nonisolated extension ServerTask {
+    enum Kind: String {
+        case timer
+        case steps = "step_count"
+        case squats = "squat_count"
+        case puzzles = "puzzle_count"
+    }
+
+    /// Nil when the server has a task type this version of the app doesn't know.
+    var kind: Kind? { Kind(rawValue: verificationType) }
 }

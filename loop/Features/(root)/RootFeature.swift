@@ -13,6 +13,9 @@ struct RootFeature {
     enum Tab: Hashable {
         case alarms
         case profile
+        #if DEBUG
+        case testLock
+        #endif
     }
 
     @ObservableState
@@ -56,7 +59,8 @@ struct RootFeature {
                 state.editAlarm = AlarmFeature.State(alarm: alarm, hasInitializedTime: true)
                 return .none
 
-            case .editAlarm(.presented(.delegate(.saved))), .editAlarm(.presented(.delegate(.skipped))):
+            case .editAlarm(.presented(.delegate(.saved))),
+                 .editAlarm(.presented(.delegate(.skipped))):
                 state.editAlarm = nil
                 return .none
 

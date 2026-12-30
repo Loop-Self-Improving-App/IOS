@@ -2,7 +2,7 @@ import ComposableArchitecture
 import Foundation
 import Testing
 
-nonisolated final class APIURLProtocol: URLProtocol, @unchecked Sendable {
+final nonisolated class APIURLProtocol: URLProtocol, @unchecked Sendable {
     struct Stub: Sendable {
         let status: Int
         let body: Data
@@ -37,8 +37,9 @@ nonisolated final class APIURLProtocol: URLProtocol, @unchecked Sendable {
               let host = url.host,
               let stub = Self.stubs.value[host],
               let response = HTTPURLResponse(
-                url: url, statusCode: stub.status, httpVersion: "HTTP/1.1", headerFields: nil
-              ) else {
+                  url: url, statusCode: stub.status, httpVersion: "HTTP/1.1", headerFields: nil
+              )
+        else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }

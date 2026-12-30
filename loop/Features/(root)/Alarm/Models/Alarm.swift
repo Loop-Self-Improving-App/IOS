@@ -17,7 +17,9 @@ nonisolated struct Alarm: Equatable, Codable, Identifiable, Sendable {
 
     /// The hour and minute as a date, for the clock picker and formatting.
     var time: Date {
-        get { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now }
+        get {
+            Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: .now) ?? .now
+        }
         set {
             hour = Calendar.current.component(.hour, from: newValue)
             minute = Calendar.current.component(.minute, from: newValue)
