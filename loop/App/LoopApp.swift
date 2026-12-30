@@ -64,14 +64,15 @@ struct AppView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.send(.onboarding(.syncPending)) }
         }
+        .onChange(of: store.isLockDue, initial: true) { _, isDue in
+            if isDue { store.send(.lockDue) }
+        }
     }
 
-    /// Debug only: starts the lock by hand until the alarm does it (KAN-83).
+    /// Debug only: acts as if an alarm was just stopped.
     private func testLock() {
-        let selection = store.onboarding.appBlocking.savedSelection
-            ?? AppSelection(encodedSelection: Data())
-        let duration = store.onboarding.morningWindowMin ?? .thirty
-        store.send(.morningLock(.lock(selection, duration)))
+        @Shared(.alarmStoppedAt) var alarmStoppedAt
+        $alarmStoppedAt.withLock { $0 = .now }
     }
 
     private var loadingUser: some View {

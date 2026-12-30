@@ -108,6 +108,7 @@ private nonisolated func configuration(for alarm: Alarm)
             metadata: LoopAlarmMetadata(),
             tintColor: Color("LoopSemantic-Accent-Default")
         ),
+        stopIntent: StopAlarmIntent(),
         sound: .default
     )
 }

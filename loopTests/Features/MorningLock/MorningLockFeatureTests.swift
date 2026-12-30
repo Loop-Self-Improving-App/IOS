@@ -41,7 +41,7 @@ struct MorningLockFeatureTests {
             $0[AppBlockingClient.self].lock = { _ in }
         }
 
-        await store.send(.lock(AppSelection(encodedSelection: Data()), .fortyFive)) {
+        await store.send(.lock(AppSelection(encodedSelection: Data()), .fortyFive, startedAt: now)) {
             $0.$startedAt.withLock { $0 = now }
             $0.$endsAt.withLock { $0 = now.addingTimeInterval(45 * 60) }
         }
@@ -98,12 +98,13 @@ struct MorningLockFeatureTests {
         }
         store.exhaustivity = .off
         let selection = AppSelection(encodedSelection: Data())
+        let start = Date(timeIntervalSince1970: 0)
 
-        await store.send(.lock(selection, .thirty))
+        await store.send(.lock(selection, .thirty, startedAt: start))
         let picked = try #require(store.state.tasks.today)
         #expect([2, 3].contains(picked.id))
 
-        for _ in 1 ... 10 { await store.send(.lock(selection, .thirty)) }
+        for _ in 1 ... 10 { await store.send(.lock(selection, .thirty, startedAt: start)) }
         #expect(store.state.tasks.today == picked)
     }
 
@@ -112,9 +113,11 @@ struct MorningLockFeatureTests {
         let stretch = task(id: 1)
         var state = lockedState()
         state.$tasks = Shared(value: MorningTasks(pool: [stretch], today: stretch))
+        let now = Date(timeIntervalSince1970: 0)
         let store = TestStore(initialState: state) {
             MorningLockFeature()
         } withDependencies: {
+            $0.date.now = now
             $0.continuousClock = clock
             $0[AppBlockingClient.self].unlock = {}
         }
@@ -129,9 +132,14 @@ struct MorningLockFeatureTests {
         await store.receive(.unlocked)
         #expect(store.state.endsAt == nil)
         #expect(store.state.isPresented)
+        #expect(store.state.unlockedAt == now)
+        #expect(!store.state.showsSummary)
 
         await clock.advance(by: .seconds(2))
         await store.receive(.unlockedShown)
+        #expect(store.state.showsSummary)
+
+        await store.send(.summaryClosed)
         #expect(!store.state.isPresented)
     }
 
@@ -178,5 +186,39 @@ struct MorningLockFeatureTests {
             #expect(Set(puzzle.answers).count == 4)
             #expect(puzzle.answers.contains(puzzle.solution))
         }
+    }
+
+    @Test func theLockEndsByItself() async {
+        let clock = TestClock()
+        let store = TestStore(initialState: lockedState()) {
+            MorningLockFeature()
+        } withDependencies: {
+            $0.date.now = Date(timeIntervalSince1970: 1790)
+            $0.continuousClock = clock
+            $0[AppBlockingClient.self].unlock = {}
+        }
+        store.exhaustivity = .off
+
+        await store.send(.lockShown)
+        await clock.advance(by: .seconds(9))
+        #expect(store.state.endsAt != nil)
+        await clock.advance(by: .seconds(1))
+        await store.receive(.unlocked)
+        #expect(!store.state.isPresented)
+    }
+
+    @Test func anAlarmStoppedLongAgoDoesNotLock() async {
+        var state = MorningLockFeature.State()
+        state.$endsAt = Shared<Date?>(value: nil)
+        let store = TestStore(initialState: state) {
+            MorningLockFeature()
+        } withDependencies: {
+            $0.date.now = Date(timeIntervalSince1970: 1800)
+        }
+
+        await store.send(.lock(
+            AppSelection(encodedSelection: Data()), .thirty,
+            startedAt: Date(timeIntervalSince1970: 0)
+        ))
     }
 }
