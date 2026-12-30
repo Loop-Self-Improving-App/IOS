@@ -230,6 +230,7 @@ struct AppFeature {
         state.userError = nil
         state.onboarding = OnboardingFeature.State()
   
+        // An expired session keeps the alarms, so they still ring.
         if removesAlarms { state.root.alarms.$saved.withLock { $0 = SavedAlarms() } }
         if removesAlarms { state.morningLock.$tasks.withLock { $0 = MorningTasks() } }
         if removesAlarms { state.$alarmStoppedAt.withLock { $0 = nil } }
