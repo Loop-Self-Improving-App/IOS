@@ -1,65 +1,47 @@
 import SwiftUI
 
-/// One alarm as a glass tile. The text dims while the alarm is off.
+/// One alarm as a compact glass card. The time dims while the alarm is off.
 struct AlarmRow: View {
     let alarm: Alarm
     let onTap: () -> Void
     @Binding var isOn: Bool
 
-    /// Shared by the time and the switch, so they line up.
-    private let timeHeight: CGFloat = 56
-
-    private var textColor: Color { alarm.isEnabled ? .textPrimary : .textSecondary }
+    /// The name and, if it repeats, the days: "Work, weekdays".
+    private var detail: String {
+        let name = alarm.label.isEmpty ? "Alarm" : alarm.label
+        guard alarm.isRepeating else { return name }
+        let days = alarm.repeatSummary
+        // Names of days keep their capital letter.
+        let isPhrase = ["Every day", "Weekdays", "Weekends"].contains(days)
+        return "\(name), \(isPhrase ? days.lowercased() : days)"
+    }
 
     var body: some View {
         Button(action: onTap) {
-            VStack(alignment: .leading, spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(alarm.time, format: .dateTime.hour().minute())
-                    .font(.system(size: 52, weight: .semibold))
-                    .tracking(-1)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(height: timeHeight)
-                    .padding(.trailing, 72) // Room for the switch.
-
-                HStack {
-                    Text(alarm.label.isEmpty ? "Alarm" : alarm.label)
-                        .font(.subheadline)
-                        .lineLimit(1)
-                    Spacer(minLength: Spacing.md)
-                    if alarm.isRepeating { days }
-                }
+                    .font(.system(size: 36, weight: .semibold))
+                    .foregroundStyle(alarm.isEnabled ? Color.textPrimary : Color.textSecondary)
+                    .frame(height: 40)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.textSecondary)
             }
-            .foregroundStyle(textColor)
+            .lineLimit(1)
+            .padding(.trailing, 76) // Room for the switch.
             .padding(Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassEffect(.regular.tint(.surfacePrimary), in: .rect(cornerRadius: 28))
             .contentShape(.rect(cornerRadius: 28))
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .trailing) {
             Toggle("Enabled", isOn: $isOn)
                 .labelsHidden()
                 .tint(.controlSwitchOn)
-                .frame(height: timeHeight)
-                .padding(Spacing.lg)
+                .padding(.trailing, Spacing.lg)
         }
         .animation(.smooth(duration: 0.3), value: alarm.isEnabled)
-    }
-
-    /// The week from Monday, with the repeating days in bold.
-    private var days: some View {
-        HStack(spacing: Spacing.sm) {
-            ForEach(AlarmWeekday.allCases.dropFirst() + [AlarmWeekday.sunday]) { day in
-                let repeats = alarm.repeatDays.contains(day)
-                Text(day.title.prefix(1))
-                    .font(.system(size: 13, weight: repeats ? .semibold : .regular))
-                    .foregroundStyle(repeats ? textColor : .textTertiary)
-                    .frame(width: 14)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(alarm.repeatSummary)
     }
 }
 
